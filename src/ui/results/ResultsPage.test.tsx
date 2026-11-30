@@ -2,8 +2,12 @@
 /**
  * Results page tests. Chart internals need a real layout engine and are
  * checked by the browser run (e2e/full-session.mjs); here we check what the
- * page says and offers: the reveal, the debrief, the participant-only data,
- * the tables, the inspector and the downloads.
+ * page says and offers.
+ *
+ * The page has two levels of detail. Students see the simple one (first
+ * describe block). The detailed one is switched off but kept, so the rest of
+ * this file checks it still works: the reveal facts, the callout, the
+ * debrief, the tables, the inspector and the downloads.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -40,20 +44,137 @@ function customSession(settings: InstructorSettings): SessionRecord {
   return buildSessionRecord(plan, taskResultFrom(engine, 1000, driver.t), null);
 }
 
-function renderResults(session: SessionRecord, onTryOther = vi.fn()) {
+function renderPage(session: SessionRecord, detailed: boolean, onTryOther = vi.fn()) {
   const other =
     session.preset.id === 'rotation-sudden-45-v3'
       ? 'Gradual 0°→45° rotation'
       : session.preset.id === 'rotation-gradual-45-v3'
         ? 'Sudden 45° rotation'
         : null;
-  const view = render(<ResultsPage session={session} otherVersionLabel={other} onTryOther={onTryOther} />);
+  const view = render(<ResultsPage session={session} otherVersionLabel={other} onTryOther={onTryOther} detailed={detailed} />);
   return { ...view, onTryOther, text: () => view.container.textContent ?? '' };
 }
+
+/**
+ * The DETAILED results page: switched off for students, but kept and tested so
+ * it can be switched back on. Most tests in this file are about it.
+ */
+const renderResults = (session: SessionRecord, onTryOther = vi.fn()) => renderPage(session, true, onTryOther);
+
+/** The page students actually see: the reveal, one chart, the three phases and the next steps. */
+const renderSimple = (session: SessionRecord, onTryOther = vi.fn()) => renderPage(session, false, onTryOther);
 
 afterEach(() => {
   cleanup();
   vi.mocked(downloadText).mockClear();
+});
+
+describe('the page students see (simple, the default)', () => {
+  it('is the default: App renders the page without the detailed switch', () => {
+    const view = render(<ResultsPage session={sudden} otherVersionLabel={null} onTryOther={vi.fn()} />);
+    expect(view.container.querySelector('#deviation-chart')).not.toBeNull();
+    expect(view.container.querySelector('#direction-error-chart')).toBeNull();
+  });
+
+  it('reveals the version in one plain sentence, without the list of facts', () => {
+    const { text } = renderSimple(sudden);
+    expect(screen.getByTestId('revealed-condition').textContent).toBe('Sudden 45° rotation');
+    expect(text()).toContain('Partway through, without any warning, the cursor’s movement was rotated 45° counterclockwise from your hand’s, all at once.');
+    expect(document.querySelector('.facts')).toBeNull();
+    expect(text()).not.toContain('Time taken');
+  });
+
+  it('shows one chart, of deviation from the student’s normal reach, and none of the detailed analysis', () => {
+    const { container, text } = renderSimple(sudden);
+    expect(container.querySelectorAll('.viz-card')).toHaveLength(1);
+    expect(container.querySelector('#deviation-chart')?.textContent).toContain('How far each reach strayed from your normal path');
+    expect(text()).toContain('compared with your normal reaches (the 0 line)');
+    for (const gone of ['catch-callout', 'aim-vs-steering', 'speed-fact']) expect(screen.queryByTestId(gone)).toBeNull();
+    for (const selector of ['#direction-error-chart', '#path-error-chart', '.summary-table', '.trial-table', '.path-panel', '#trial-inspector', '.results-toolbar', '.debrief', '.info-button']) {
+      expect(container.querySelector(selector)).toBeNull();
+    }
+  });
+
+  it('explains the three phases in order, numbered as on the chart: what happened, what to look for, why', () => {
+    renderSimple(sudden);
+    const cards = [1, 2, 3].map((n) => screen.getByTestId(`phase-${n}`).textContent ?? '');
+    expect(cards[0]).toContain('Training (baseline)');
+    expect(cards[0]).toContain('Trials 1–8 · cursor hidden · no rotation');
+    expect(cards[0]).toContain('These reaches are your baseline');
+    expect(cards[1]).toContain('Perturbation');
+    expect(cards[1]).toContain('Trials 9–32 · cursor visible · rotated 45°');
+    expect(cards[1]).toContain('A jump above 0 on the first rotated reaches');
+    expect(cards[1]).toContain('That gradual adjustment is adaptation.');
+    expect(cards[2]).toContain('Aftereffect');
+    expect(cards[2]).toContain('Trials 33–40 · cursor hidden · no rotation');
+    expect(cards[2]).toContain('Dots below 0, especially on the first reaches');
+    expect(cards[2]).toContain('That leftover change is an aftereffect.');
+    for (const card of cards) {
+      expect(card).toContain('What happened');
+      expect(card).toContain('Look for');
+      expect(card).toContain('Why');
+    }
+  });
+
+  it('explains the catch trials where they happen, and contrasts the other version in one line', () => {
+    renderSimple(sudden);
+    expect(screen.getByTestId('phase-catch-note').textContent).toContain('Catch trials (trials 20 and 28): the rotation was secretly switched off for one reach.');
+    expect(screen.getByTestId('phase-2').textContent).toContain('In the gradual version the rotation crept up a few degrees at a time');
+  });
+
+  it('describes the gradual ramp and what it means for the errors', () => {
+    renderSimple(gradual);
+    const card = screen.getByTestId('phase-2').textContent ?? '';
+    expect(card).toContain('rotated 0° → 45°');
+    expect(card).toContain('starting at 0° and growing to 45° over 8 reaches');
+    expect(card).toContain('the dots tend to stay closer to 0');
+    expect(card).toContain('In the sudden version the full 45° arrived at once');
+  });
+
+  it('shows the strategy answer with the note on explicit and implicit learning', () => {
+    renderSimple({ ...sudden, reflection: { skipped: false, noticed: '', consciousAdjustment: 'somewhat', changedAim: null, device: 'mouse' } });
+    const note = screen.getByTestId('strategy-answer').textContent ?? '';
+    expect(note).toContain('You answered: Somewhat.');
+    expect(note).toContain('Explicit (conscious) strategies and implicit recalibration can both contribute to adaptation — and both can produce aftereffects.');
+  });
+
+  it('never promises an effect', () => {
+    const { text } = renderSimple(sudden);
+    expect(text()).toContain('some people show only a small effect, which is normal');
+    expect(text()).not.toMatch(/you (will|should) (see|show)|guarantee/i);
+  });
+
+  it('still offers the downloads, class sharing and the other version, unnumbered', () => {
+    const { text, onTryOther } = renderSimple(sudden);
+    expect(screen.getByRole('heading', { name: 'Keep your data' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Share with your class (optional)' })).toBeTruthy();
+    expect(text()).toContain('Nothing has been sent anywhere.');
+    fireEvent.click(screen.getByRole('button', { name: 'Download session file (JSON)' }));
+    expect(downloadText).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('share-with-class')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try the other version' }));
+    expect(onTryOther).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows custom protocols: rotation size, no catch trials, a visible-cursor aftereffect', () => {
+    renderSimple(customSession({ schedule: 'sudden', angleDeg: 30, tier: 'quick', aftereffect: 'visible', catchTrials: false }));
+    expect(screen.getByTestId('phase-2').textContent).toContain('rotated 30°');
+    expect(screen.queryByTestId('phase-catch-note')).toBeNull();
+    // A custom protocol is not one of the two standard versions, so there is no "other version" line.
+    expect(screen.getByTestId('phase-2').textContent).not.toContain('In the gradual version');
+    const after = screen.getByTestId('phase-3').textContent ?? '';
+    expect(after).toContain('cursor visible');
+    expect(after).toContain('The first reach or two below 0, then a quick return to 0.');
+    expect(after).toContain('it washes out quickly');
+  });
+
+  it('follows the Quick Demo’s shorter schedule', () => {
+    renderSimple(demo);
+    expect(screen.getByTestId('phase-1').textContent).toContain('Trials 1–4');
+    expect(screen.getByTestId('phase-2').textContent).toContain('Trials 5–12');
+    expect(screen.getByTestId('phase-catch-note').textContent).toContain('Catch trial (trial 10)');
+    expect(screen.getByTestId('phase-3').textContent).toContain('Trials 13–16');
+  });
 });
 
 describe('reveal', () => {

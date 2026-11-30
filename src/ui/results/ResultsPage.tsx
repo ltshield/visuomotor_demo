@@ -1,10 +1,19 @@
 /**
  * ResultsPage.tsx — the reveal and the participant's own results.
  *
- * Order of the page: what version you had → your catch trial, the headline
- * finding → what the software did and what you did, trial by trial → your
- * numbers → your movement paths → any single reach → what it means → download
- * your data.
+ * TWO LEVELS OF DETAIL, chosen by the `detailed` prop:
+ *
+ *   simple (default, what students see)  what version you had → ONE chart of
+ *     how far each reach strayed from your normal reach, in three numbered
+ *     phases → what to look for in each phase and why (PhaseResults.tsx) →
+ *     keep your data → share with the class.
+ *
+ *   detailed (switched off; kept for later)  the catch-trial callout, the
+ *     rotation timeline, initial-direction and path-error charts, summary and
+ *     per-reach tables, path overlays, catch trials up close, the single-reach
+ *     inspector and the full debrief. Everything still compiles and is still
+ *     tested (ResultsPage.test.tsx renders it with `detailed`). To show it to
+ *     students again, pass `detailed` where App.tsx renders this page.
  *
  * The page reads ONLY the SessionRecord (the same object the JSON download
  * contains) and shows ONLY this participant's data: no class averages, no
@@ -14,8 +23,8 @@
  * opt-in "Share your results with the class" section at the bottom, which
  * sends a compact anonymous summary and nothing else (see ShareWithClass.tsx).
  *
- * One control scopes every movement chart on the page: whether to show the
- * hand (mouse) path or the cursor as it was displayed.
+ * In the detailed view one control scopes every movement chart on the page:
+ * whether to show the hand (mouse) path or the cursor as it was displayed.
  *
  * Key export: `ResultsPage`.
  */
@@ -41,6 +50,7 @@ import {
   type PathKind,
 } from './model';
 import { PathPanels } from './PathPanels';
+import { PhaseResults, revealSentence } from './PhaseResults';
 import { ShareWithClass } from './ShareWithClass';
 import { SummaryTable, TrialTable } from './Tables';
 import { DirectionErrorChart, PathErrorChart, RotationTimeline } from './TrialCharts';
@@ -67,9 +77,11 @@ interface ResultsPageProps {
   otherVersionLabel: string | null;
   /** Starts the other version. Called directly from a click so the mouse can be captured. */
   onTryOther: () => void;
+  /** Show the full analysis instead of the short student page (see the header). Off by default. */
+  detailed?: boolean;
 }
 
-export function ResultsPage({ session, otherVersionLabel, onTryOther }: ResultsPageProps) {
+export function ResultsPage({ session, otherVersionLabel, onTryOther, detailed = false }: ResultsPageProps) {
   const [kind, setKind] = useState<PathKind>('hand');
   const [selectedTrial, setSelectedTrial] = useState(1);
   const [downloaded, setDownloaded] = useState(false);
@@ -82,6 +94,8 @@ export function ResultsPage({ session, otherVersionLabel, onTryOther }: ResultsP
   const panels = useMemo(() => pathPanels(session, kind), [session, kind]);
   const comparisons = useMemo(() => catchComparisons(session, kind), [session, kind]);
   const callout = useMemo(() => catchCallout(session), [session]);
+  /** Section headings are numbered only in the detailed view, which has many of them. */
+  const numbered = (n: number, text: string) => (detailed ? `${n}. ${text}` : text);
 
   const { preset } = session;
   const g = preset.geometry;
@@ -138,49 +152,52 @@ export function ResultsPage({ session, otherVersionLabel, onTryOther }: ResultsP
 
       <section className="card reveal" data-testid="reveal">
         <p className="lede">
-          You did the <strong data-testid="revealed-condition">{preset.label}</strong> version. {describePerturbation(preset)}
+          You did the <strong data-testid="revealed-condition">{preset.label}</strong> version.{' '}
+          {detailed ? describePerturbation(preset) : revealSentence(preset)}
         </p>
-        <dl className="facts">
-          <div>
-            <dt>How this version was chosen</dt>
-            <dd>{ASSIGNMENT_TEXT[session.assignment.method]}</dd>
-          </div>
-          <div>
-            <dt>Time taken</dt>
-            <dd>
-              {formatDuration(session.durations.totalTaskMs)} from pressing Start to your last reach (the recorded
-              reaches themselves took {formatDuration(session.durations.experimentMs)})
-            </dd>
-          </div>
-          <div>
-            <dt>Reaches analysed</dt>
-            <dd>
-              {analysedText(session)}
-              {unregisteredHolds > 0 &&
-                `. On ${unregisteredHolds} of the analysed reaches the time limit arrived before the hold on the target registered; the outward movement is analysed all the same`}
-            </dd>
-          </div>
-          {speed && (
+        {detailed && (
+          <dl className="facts">
             <div>
-              <dt>Speed</dt>
-              <dd data-testid="speed-fact">
-                {speed.slow === 0
-                  ? `All ${speed.judged} of your analysed reaches were quicker than the ${speed.limitText} asked for.`
-                  : `${speed.slow} of your ${speed.judged} analysed reaches took longer than the ${speed.limitText} asked for, so you saw “Too slow” after them. They are analysed like the others, but on a slow reach there is time to steer the cursor back while moving, which hides changes in aim.`}
-              </dd>
+              <dt>How this version was chosen</dt>
+              <dd>{ASSIGNMENT_TEXT[session.assignment.method]}</dd>
             </div>
-          )}
-          {session.interruptions.length > 0 && (
             <div>
-              <dt>Pauses</dt>
+              <dt>Time taken</dt>
               <dd>
-                {session.interruptions.length} (mouse released or window lost focus)
-                {interruptedAttempts > 0 &&
-                  `; ${interruptedAttempts} interrupted ${interruptedAttempts === 1 ? 'reach was' : 'reaches were'} repeated`}
+                {formatDuration(session.durations.totalTaskMs)} from pressing Start to your last reach (the recorded
+                reaches themselves took {formatDuration(session.durations.experimentMs)})
               </dd>
             </div>
-          )}
-        </dl>
+            <div>
+              <dt>Reaches analysed</dt>
+              <dd>
+                {analysedText(session)}
+                {unregisteredHolds > 0 &&
+                  `. On ${unregisteredHolds} of the analysed reaches the time limit arrived before the hold on the target registered; the outward movement is analysed all the same`}
+              </dd>
+            </div>
+            {speed && (
+              <div>
+                <dt>Speed</dt>
+                <dd data-testid="speed-fact">
+                  {speed.slow === 0
+                    ? `All ${speed.judged} of your analysed reaches were quicker than the ${speed.limitText} asked for.`
+                    : `${speed.slow} of your ${speed.judged} analysed reaches took longer than the ${speed.limitText} asked for, so you saw “Too slow” after them. They are analysed like the others, but on a slow reach there is time to steer the cursor back while moving, which hides changes in aim.`}
+                </dd>
+              </div>
+            )}
+            {session.interruptions.length > 0 && (
+              <div>
+                <dt>Pauses</dt>
+                <dd>
+                  {session.interruptions.length} (mouse released or window lost focus)
+                  {interruptedAttempts > 0 &&
+                    `; ${interruptedAttempts} interrupted ${interruptedAttempts === 1 ? 'reach was' : 'reaches were'} repeated`}
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
         {session.runNumber > 1 && (
           <p className="notice" style={{ marginBottom: 0 }}>
             This was run {session.runNumber} of this visit. You already knew what the activity involves, so practice
@@ -189,93 +206,99 @@ export function ResultsPage({ session, otherVersionLabel, onTryOther }: ResultsP
         )}
       </section>
 
-      {/* The first catch trial with a usable value; omitted when there is none. */}
-      {callout && <CatchCallout model={callout} />}
+      {!detailed && <PhaseResults session={session} points={points} bands={bands} />}
 
-      <div className="results-toolbar" role="group" aria-label="Which path the movement charts show">
-        <span className="results-toolbar-label">Movement charts show:</span>
-        <div className="segmented">
-          <button type="button" className={kind === 'hand' ? 'is-on' : ''} aria-pressed={kind === 'hand'} onClick={() => setKind('hand')}>
-            Your hand (mouse)
-          </button>
-          <button type="button" className={kind === 'cursor' ? 'is-on' : ''} aria-pressed={kind === 'cursor'} onClick={() => setKind('cursor')}>
-            The cursor as displayed
-          </button>
-        </div>
-        <span className="muted small">
-          {kind === 'hand'
-            ? 'What your hand really did, including while the cursor was hidden.'
-            : 'What you saw. Not available for reaches made with the cursor hidden.'}
-        </span>
-      </div>
+      {detailed && (
+        <>
+          {/* The first catch trial with a usable value; omitted when there is none. */}
+          {callout && <CatchCallout model={callout} />}
 
-      <h2>1. What was changed, and what you did</h2>
-      <RotationTimeline points={points} bands={bands} />
-      <DirectionErrorChart points={points} bands={bands} kind={kind} onSelectTrial={inspect} />
-      <PathErrorChart points={points} bands={bands} onSelectTrial={inspect} />
-
-      <h2>2. Your numbers</h2>
-      <section className="card">
-        <SummaryTable session={session} />
-        <TrialTable points={points} bands={bands} session={session} />
-      </section>
-
-      <h2>3. Your movement paths</h2>
-      <ChartCard
-        title="Paths laid over one another"
-        info={[METRIC_INFO.lateLooksLikeBaseline]}
-        intro={
-          <>
-            Each path is one outward reach, turned so that its target is straight up. All panels use the same axes. A
-            path that leans right went clockwise of its target; one that leans left went counterclockwise. Each path
-            stops on the faint arc, where the hand first got as far out as the target; any steering onto the target
-            after that is left out here (section 4 shows it). Point at a path for its details, or click it to open
-            that reach in section 4.
-          </>
-        }
-      >
-        <PathPanels
-          panels={panels}
-          kind={kind}
-          targetRadius={g.targetRadius / g.targetDistance}
-          startRadius={g.startRadius / g.targetDistance}
-          arrivalRadius={arrivalRadius(g, preset.timing) / g.targetDistance}
-          onSelectTrial={inspect}
-        />
-      </ChartCard>
-
-      {comparisons.length > 0 && (
-        <ChartCard
-          title="Catch trials up close: sideways deviation as the reach unfolds"
-          info={[METRIC_INFO.catchTrial]}
-          intro={
-            <>
-              How far the {kind === 'hand' ? 'hand' : 'cursor'} was to the side of the straight line to the target
-              (vertical axis) at each stage of the reach (horizontal axis). A catch trial is compared with the rotated
-              reaches immediately before and after it.{' '}
+          <div className="results-toolbar" role="group" aria-label="Which path the movement charts show">
+            <span className="results-toolbar-label">Movement charts show:</span>
+            <div className="segmented">
+              <button type="button" className={kind === 'hand' ? 'is-on' : ''} aria-pressed={kind === 'hand'} onClick={() => setKind('hand')}>
+                Your hand (mouse)
+              </button>
+              <button type="button" className={kind === 'cursor' ? 'is-on' : ''} aria-pressed={kind === 'cursor'} onClick={() => setKind('cursor')}>
+                The cursor as displayed
+              </button>
+            </div>
+            <span className="muted small">
               {kind === 'hand'
-                ? 'If the hand paths look alike, your hand treated the catch trial as though the rotation were still on.'
-                : 'On the catch trial the rotation was off, so the cursor shows directly where the hand went.'}
-            </>
-          }
-        >
-          <CatchComparisonCharts comparisons={comparisons} kind={kind} />
-        </ChartCard>
+                ? 'What your hand really did, including while the cursor was hidden.'
+                : 'What you saw. Not available for reaches made with the cursor hidden.'}
+            </span>
+          </div>
+
+          <h2>1. What was changed, and what you did</h2>
+          <RotationTimeline points={points} bands={bands} />
+          <DirectionErrorChart points={points} bands={bands} kind={kind} onSelectTrial={inspect} />
+          <PathErrorChart points={points} bands={bands} onSelectTrial={inspect} />
+
+          <h2>2. Your numbers</h2>
+          <section className="card">
+            <SummaryTable session={session} />
+            <TrialTable points={points} bands={bands} session={session} />
+          </section>
+
+          <h2>3. Your movement paths</h2>
+          <ChartCard
+            title="Paths laid over one another"
+            info={[METRIC_INFO.lateLooksLikeBaseline]}
+            intro={
+              <>
+                Each path is one outward reach, turned so that its target is straight up. All panels use the same axes. A
+                path that leans right went clockwise of its target; one that leans left went counterclockwise. Each path
+                stops on the faint arc, where the hand first got as far out as the target; any steering onto the target
+                after that is left out here (section 4 shows it). Point at a path for its details, or click it to open
+                that reach in section 4.
+              </>
+            }
+          >
+            <PathPanels
+              panels={panels}
+              kind={kind}
+              targetRadius={g.targetRadius / g.targetDistance}
+              startRadius={g.startRadius / g.targetDistance}
+              arrivalRadius={arrivalRadius(g, preset.timing) / g.targetDistance}
+              onSelectTrial={inspect}
+            />
+          </ChartCard>
+
+          {comparisons.length > 0 && (
+            <ChartCard
+              title="Catch trials up close: sideways deviation as the reach unfolds"
+              info={[METRIC_INFO.catchTrial]}
+              intro={
+                <>
+                  How far the {kind === 'hand' ? 'hand' : 'cursor'} was to the side of the straight line to the target
+                  (vertical axis) at each stage of the reach (horizontal axis). A catch trial is compared with the rotated
+                  reaches immediately before and after it.{' '}
+                  {kind === 'hand'
+                    ? 'If the hand paths look alike, your hand treated the catch trial as though the rotation were still on.'
+                    : 'On the catch trial the rotation was off, so the cursor shows directly where the hand went.'}
+                </>
+              }
+            >
+              <CatchComparisonCharts comparisons={comparisons} kind={kind} />
+            </ChartCard>
+          )}
+
+          <h2>4. Inspect a single reach</h2>
+          <section className="card" ref={inspectorRef} id="trial-inspector">
+            <p className="viz-intro">
+              The real workspace, not turned or aligned. Step through the session, or click a point or path in the charts
+              above to jump here.
+            </p>
+            <TrialInspector session={session} trialNumber={selectedTrial} onChange={(n) => setSelectedTrial(Math.min(points.length, Math.max(1, n)))} />
+          </section>
+
+          <h2>5. What it means</h2>
+          <Debrief session={session} bands={bands} />
+        </>
       )}
 
-      <h2>4. Inspect a single reach</h2>
-      <section className="card" ref={inspectorRef} id="trial-inspector">
-        <p className="viz-intro">
-          The real workspace, not turned or aligned. Step through the session, or click a point or path in the charts
-          above to jump here.
-        </p>
-        <TrialInspector session={session} trialNumber={selectedTrial} onChange={(n) => setSelectedTrial(Math.min(points.length, Math.max(1, n)))} />
-      </section>
-
-      <h2>5. What it means</h2>
-      <Debrief session={session} bands={bands} />
-
-      <h2>6. Keep your data</h2>
+      <h2>{numbered(6, 'Keep your data')}</h2>
       <section className="card">
         <p>
           Your results exist only in this browser tab and disappear when it is closed or reloaded.{' '}
@@ -302,7 +325,7 @@ export function ResultsPage({ session, otherVersionLabel, onTryOther }: ResultsP
         </p>
       </section>
 
-      <h2>7. Share with your class (optional)</h2>
+      <h2>{numbered(7, 'Share with your class (optional)')}</h2>
       <ShareWithClass session={session} onShared={setSharedWith} />
 
       {otherVersionLabel && (

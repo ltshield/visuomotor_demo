@@ -2,6 +2,8 @@
  * TrialCharts.tsx — the per-trial charts, which share one x axis (trial
  * number) and the same shaded blocks so they can be read one above the other:
  *
+ *   DeviationChart       the simple page's one chart: whole-path error relative to
+ *                        the participant's own baseline, in numbered phases
  *   RotationTimeline     what the software did: cursor rotation on every trial
  *   DirectionErrorChart  what the participant did: initial direction on every trial
  *   PathErrorChart       what the participant saw: whole-path error of the cursor
@@ -11,7 +13,7 @@
  * stand out without relying on colour alone. Trials without a valid value are
  * left as gaps rather than interpolated.
  *
- * Key exports: `RotationTimeline`, `DirectionErrorChart`, `PathErrorChart`.
+ * Key exports: `DeviationChart`, `RotationTimeline`, `DirectionErrorChart`, `PathErrorChart`.
  */
 
 import { useMemo, type Key, type ReactElement } from 'react';
@@ -29,7 +31,7 @@ import {
 import { formatDeg, formatSignedDeg, formatSignedPct } from '../presetText';
 import { AXIS_TICK, ChartCard, SeriesDot, TooltipCard, VIZ, type LegendItem } from './chartTheme';
 import { METRIC_INFO } from './InfoNote';
-import { describeDirection, initialErrorFor, type PathKind, type PhaseBand, type TrialPoint } from './model';
+import { describeDirection, initialErrorFor, type DeviationSeries, type PathKind, type PhaseBand, type TrialPoint } from './model';
 
 /** Hovering one chart moves the crosshair on the other. */
 const SYNC_ID = 'per-trial';
@@ -400,6 +402,148 @@ export function DirectionErrorChart({ points, bands, kind, onSelectTrial }: Dire
                 isAnimationActive={false}
               />
             )}
+            <Line
+              dataKey="value"
+              type="linear"
+              stroke={VIZ.move}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              connectNulls={false}
+              isAnimationActive={false}
+              dot={makeDot(false, (p) => ((p as { value?: number | null }).value ?? 0) < 0 ? 'below' : 'above')}
+              activeDot={makeDot(true, () => 'above')}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </ChartCard>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Deviation from the participant's own baseline (the simple results page)
+// ---------------------------------------------------------------------------
+
+interface DeviationProps {
+  points: TrialPoint[];
+  /** The phase blocks, already labelled for this chart (numbered phase names). */
+  bands: PhaseBand[];
+  deviation: DeviationSeries;
+}
+
+/**
+ * The one chart students see by default: each reach's whole-path error
+ * relative to their own baseline average, so 0 is "your normal reach". It is
+ * the cursor's path (the hand's while the cursor was hidden and unrotated),
+ * because that is the error the student experienced.
+ */
+export function DeviationChart({ points, bands, deviation }: DeviationProps) {
+  const rows = useMemo(
+    () => points.map((p, i) => ({ trial: p.trialNumber, value: deviation.values[i], isCatch: p.isCatch, point: p })),
+    [points, deviation],
+  );
+  const plotted = rows.map((r) => r.value).filter((v): v is number => v !== null);
+  if (plotted.length === 0) return null;
+
+  // Round outward to multiples of 10%, always including 0, with a little headroom.
+  const yMin = Math.floor((Math.min(0, ...plotted) - 3) / 10) * 10;
+  const yMax = Math.ceil((Math.max(0, ...plotted) + 3) / 10) * 10;
+  const yStep = yMax - yMin > 100 ? 20 : 10;
+  const yTicks: number[] = [];
+  for (let v = Math.ceil(yMin / yStep) * yStep; v <= yMax; v += yStep) yTicks.push(v);
+
+  const relative = deviation.baselinePct !== null;
+  const legend: LegendItem[] = [{ key: 'dot', color: VIZ.move, label: 'One reach' }];
+  if (points.some((p) => p.isCatch)) legend.push({ key: 'diamond', color: VIZ.catchTrial, label: 'Catch trial (rotation secretly off)' });
+
+  return (
+    <ChartCard
+      id="deviation-chart"
+      title="How far each reach strayed from your normal path"
+      intro={
+        <>
+          Each dot is one reach: how far the cursor’s path ran to the side of the straight line to the target,{' '}
+          {relative ? 'compared with your normal reaches (the 0 line)' : 'where 0 is a straight path'}, as a percentage
+          of the distance to the target. Up is counterclockwise, the way the rotation pushed the cursor; down is
+          clockwise.
+        </>
+      }
+      legend={legend}
+      footnote="Each dot is a single quick movement, so expect some scatter: look for the pattern across several reaches rather than at single dots. In a session this short some people show only a small effect, which is normal."
+    >
+      <div className="viz-plot" style={{ height: 360 }} role="img" aria-label="How far each reach strayed from your normal path, trial by trial, in three phases">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={rows} margin={{ ...PLOT_MARGIN, right: 124 }}>
+            {renderBands(bands)}
+            <CartesianGrid vertical={false} stroke={VIZ.grid} />
+            <XAxis
+              dataKey="trial"
+              type="number"
+              domain={[0.5, points.length + 0.5]}
+              ticks={trialTicks(points.length)}
+              tick={AXIS_TICK}
+              tickLine={false}
+              axisLine={{ stroke: VIZ.axis }}
+              label={{ value: 'Trial', position: 'insideBottom', offset: -12, fill: VIZ.ink2, fontSize: 12 }}
+            />
+            <YAxis
+              domain={[yMin, yMax]}
+              ticks={yTicks}
+              tickFormatter={(v: number) => `${v}%`}
+              tick={AXIS_TICK}
+              tickLine={false}
+              axisLine={false}
+              width={Y_AXIS_WIDTH}
+              label={{
+                value: '← clockwise   ·   counterclockwise →',
+                angle: -90,
+                position: 'insideLeft',
+                offset: 4,
+                style: { textAnchor: 'middle', fill: VIZ.ink2, fontSize: 12, whiteSpace: 'pre' },
+              }}
+            />
+            {/* The reference everything is measured from, named in the margin so it never sits on the data. */}
+            <ReferenceLine
+              y={0}
+              stroke={VIZ.muted}
+              strokeWidth={1.5}
+              label={{ value: relative ? 'your normal reach' : 'a straight path', position: 'right', fill: VIZ.ink2, fontSize: 12, fontWeight: 600 }}
+            />
+            <Tooltip
+              isAnimationActive={false}
+              cursor={{ stroke: VIZ.muted, strokeWidth: 1 }}
+              content={({ active, payload }) => {
+                const row = active ? (payload?.[0]?.payload as (typeof rows)[number] | undefined) : undefined;
+                if (!row) return null;
+                const { point, value } = row;
+                // Block labels here read "2 · Perturbation"; the tooltip wants just the name.
+                const label = bands.find((b) => b.phase === point.phase)?.label ?? point.phase;
+                const phaseName = label.replace(/^\d+ · /, '');
+                const tooltipRows = [];
+                if (value !== null) {
+                  tooltipRows.push({
+                    value: formatSignedPct(value),
+                    label: relative ? 'compared with your normal reach' : 'from a straight path',
+                    color: point.isCatch ? VIZ.catchTrial : VIZ.move,
+                  });
+                }
+                tooltipRows.push({ value: formatSignedDeg(point.rotationDeg, 2), label: 'cursor rotation on this reach' });
+                const note =
+                  value === null
+                    ? 'No value: this reach could not be analysed.'
+                    : point.cursorShown
+                      ? 'Cursor visible during this reach.'
+                      : 'Cursor hidden during this reach: this is where it would have gone.';
+                return (
+                  <TooltipCard
+                    heading={`Trial ${point.trialNumber} · ${point.isCatch ? 'catch trial (rotation off)' : phaseName}`}
+                    rows={tooltipRows}
+                    note={note}
+                  />
+                );
+              }}
+            />
             <Line
               dataKey="value"
               type="linear"

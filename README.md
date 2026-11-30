@@ -56,7 +56,9 @@ Both run 8 baseline reaches (cursor hidden), 24 adaptation slots (cursor visible
 
 **Sign convention.** Coordinates are y-up; positive angles are counterclockwise on screen. During the outward reach, `cursor = start + R(θ) · (hand − start)`. Fully compensating for +45° means a hand direction error of −45°.
 
-**Results page.** The catch-trial finding first; then, trial by trial: the rotation applied, the hand's **initial direction** (its aim, measured a quarter of the way out) and the cursor's **path error** (how far its whole outward path strayed from the straight line, so it includes steering). Then summary and per-reach tables, target-aligned path overlays, catch trials up close, a single-reach inspector, a debrief that contrasts aiming with steering using the student's own numbers, downloads, and the optional class share. Only the participant's own data is shown there.
+**Results page (kept short on purpose).** The reveal in one sentence; then **one chart**: how far each reach's whole path strayed from the student's own normal reach (path error minus their baseline average), with the task's three phases numbered on it; then one card per phase, **1 Training (baseline) · 2 Perturbation · 3 Aftereffect**, saying what happened, what to look for and why; a one-line note on conscious strategy versus implicit recalibration; downloads; and the optional class share. Only the participant's own data is shown.
+
+The full analysis from earlier versions (catch-trial callout, rotation timeline, initial-direction and path-error charts, tables, path overlays, single-reach inspector, long debrief) is still in the code, switched off: `ResultsPage` takes a `detailed` prop, false by default, and its tests render both versions. Pass `detailed` in `App.tsx` to show it again.
 
 **Class view** (`/class/<CODE>`, for the projector). One thin line per student who shared, the mean and ±1 SD for each version, catch trials marked, path error or initial direction, refreshing every 15 seconds. Descriptive only, and anonymous by design.
 

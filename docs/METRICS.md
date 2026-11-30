@@ -85,7 +85,19 @@ A trial's metrics are `null`, with a reason, rather than a misleading number:
 
 The recorded samples of such attempts are still saved and can be viewed in the trial inspector. The session summary's `trialsTimedOut` counts only `timeout` here, that is, reaches that never arrived.
 
-## Summary values on the results page
+## What the student's results page shows
+
+By default the results page shows **one** measure: each reach's **path error** (next section) **minus the student's own baseline average**, so the chart's 0 line is "your normal reach":
+
+```
+deviation(trial) = pathError(trial) − mean(pathError over the valid baseline reaches)
+```
+
+Subtracting the baseline removes habitual curvature (many mice arc one way on some directions), so the aftereffect can be read directly against the 0 line. If no baseline reach has a value, nothing is subtracted and 0 means a straight path. The baseline average is not saved in the files; it is computed from them (`deviationFromBaseline` in `src/ui/results/model.ts`).
+
+Everything below is still computed and saved in every file. In the app it appears only in the **detailed** results view, which is switched off for students (see the README).
+
+## Summary values (detailed results view)
 
 Descriptive statistics of **one participant's own** initial hand direction error:
 
@@ -102,7 +114,7 @@ Each row gives the mean over the trials that have a valid value, how many did, a
 
 ## Path error (whole-path error of what the participant saw)
 
-The results page, the summary table and the class view also show a **path error** for every reach: the **cursor's** mean signed lateral deviation, as a **percentage of D**. On reaches made with the cursor hidden (baseline, and the aftereffect block when hidden) the rotation was 0°, so the cursor would have followed the hand exactly, and the hand's value is used.
+The results page (relative to the baseline, above), the detailed view and the class view show a **path error** for every reach: the **cursor's** mean signed lateral deviation, as a **percentage of D**. On reaches made with the cursor hidden (baseline, and the aftereffect block when hidden) the rotation was 0°, so the cursor would have followed the hand exactly, and the hand's value is used.
 
 Why the cursor and not the hand: once someone has adapted, their **hand** path is meant to run off to the side of the straight line to the target (that is what cancels the rotation). A hand-path "error" would score good adaptation as a large error. The cursor path is the error the participant experienced.
 
@@ -111,7 +123,7 @@ How it differs from the initial direction error:
 - The **initial direction** is measured a quarter of the way out, before most corrections can act: it shows the participant's *aim*.
 - The **path error** covers the whole outward reach, so it also includes **steering** during the movement.
 
-Someone who keeps aiming at the target but steers the cursor back mid-reach shows a shrinking path error with little change in initial direction. Slow movements leave a lot of time for steering, so in slow movers the two measures can tell quite different stories. The debrief compares the hand's direction at the start and at arrival on the last rotated reaches to make this visible to the participant.
+Someone who keeps aiming at the target but steers the cursor back mid-reach shows a shrinking path error with little change in initial direction. Slow movements leave a lot of time for steering, so in slow movers the two measures can tell quite different stories. The detailed view's debrief compares the hand's direction at the start and at arrival on the last rotated reaches to make this visible.
 
 Expected shape: about 0% in baseline; a jump in the rotation direction (positive for a +45° rotation) when the rotation appears; a decline as the participant compensates; and negative values on catch trials and in the aftereffect block if compensation carries over.
 

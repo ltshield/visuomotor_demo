@@ -12,9 +12,9 @@ Four layers of checking, and one that still needs a person.
 
 `npm run verify` runs type check, unit tests, build and one browser run, in order.
 
-## Results (17 November 2026)
+## Results (30 November 2026)
 
-### Unit tests: 577 passed, 0 failed (22 files)
+### Unit tests: 591 passed, 0 failed (22 files)
 
 | File | Tests | Covers |
 |---|---|---|
@@ -37,27 +37,29 @@ Four layers of checking, and one that still needs a person.
 | `src/ui/classClient.test.ts` | 10 | Every server answer, and a missing server, become a sentence; nothing throws |
 | `src/ui/class/model.test.ts` | 12 | Grouping by exact protocol (never pooled), mean and sample SD, per-student summaries, both measures, chart columns |
 | `src/ui/class/ClassView.test.tsx` | 8 | Invalid code, empty class, counts and means, measure switch, polling with the ETag, keeping data through a failed refresh, stopping on a site without a server |
-| `src/ui/results/model.test.ts` | 49 | Chart numbers equal the recorded movement; path error of the seen path; aim vs arrival; catch callout |
-| `src/ui/results/ResultsPage.test.tsx` | 54 | Reveal, callout, explanations, debrief (incl. aiming vs steering), tables, path-error chart, speed line, downloads, privacy wording |
+| `src/ui/results/model.test.ts` | 52 | Chart numbers equal the recorded movement; path error of the seen path; deviation from the student's own baseline; aim vs arrival; catch callout |
+| `src/ui/results/ResultsPage.test.tsx` | 65 | The page students see by default: one-sentence reveal, a single chart, the three phase cards (sudden, gradual, Quick Demo and custom protocols), catch-trial note, strategy note, no detailed analysis, downloads and sharing. And the detailed view kept behind its switch: reveal facts, callout, explanations, debrief, tables, path-error chart, speed line, inspector |
 | `src/ui/results/ShareWithClass.test.tsx` | 6 | Opt-in only, never pre-filled, validation, success and error messages, preview of what is sent, no sharing of a second run |
 
 ### Full browser runs
 
-All five passed every check, against `npm run preview:class` (Cloudflare's local runtime with a local D1 database).
+These runs check the simplified results page students now see. All passed every check.
 
 | Browser | Link | Viewport | Trials | Class share | Checks | Worst aimed vs recorded initial direction | Worst path-error difference |
 |---|---|---|---|---|---|---|---|
-| Chrome 157 | Sudden (`?c=k7m2`) | 1366 × 768 | 40 | yes | 103 / 103 | 0.57° | 0.20 wu |
-| Edge 157 | Gradual (`?c=p4x9`) | 1366 × 768 | 40 | yes | 104 / 104 | 0.51° | 0.14 wu |
-| Chrome 157 | General (random; drew Gradual) | 1920 × 1080 | 40 | yes | 104 / 104 | 0.49° | 0.10 wu |
-| Edge 157 | Quick Demo (`?c=demo`) | 1280 × 600 | 16 | yes (own view) | 102 / 102 | 0.57° | 0.08 wu |
-| Chrome 157 | Custom (sudden 30°, Quick, visible aftereffect, no catch) | 1366 × 768 | 16 | no | 96 / 96 | 0.45° | 0.08 wu |
+| Chrome 157 | Sudden (`?c=k7m2`) | 1366 × 768 | 40 | no | 88 / 88 | 0.54° | 0.20 wu |
+| Chrome 157 | Sudden (`?c=k7m2`), via `npm run preview:class` | 1366 × 768 | 40 | yes | 96 / 96 | 0.54° | 0.20 wu |
+| Edge 158 | Gradual (`?c=p4x9`) | 1366 × 768 | 40 | no | 89 / 89 | 0.48° | 0.10 wu |
+| Edge 158 | Quick Demo (`?c=demo`) | 1280 × 600 | 16 | no | 87 / 87 | 0.57° | 0.08 wu |
+| Chrome 157 | Custom (sudden 30°, Quick, visible aftereffect, no catch) | 1366 × 768 | 16 | no | 90 / 90 | 0.45° | 0.08 wu |
+
+On 17 November, before the results page was simplified, the same runs plus a General link at 1920 × 1080 also passed (509 checks), all of them sharing to a local D1 database.
 
 In the gradual runs the rotation applied on the first eight rotated reaches was 0.00, 6.43, 12.86, 19.29, 25.71, 32.14, 38.57, 45.00°, then 45° for the remaining 14. Besides the deliberately slow reach, 0 to 3 reaches per run were slow by chance (the simulated mouse occasionally stalls); in every run the note appeared after exactly the reaches recorded as too slow.
 
 The class-data API was also checked directly against the same local runtime: storing and replacing a session, an empty class, the 304 answer, invalid codes, malformed and oversized bodies, wrong methods, and the app's own pages at `/instructor` and `/class/<CODE>`. A database created from the earlier schema gained the new column automatically on first use.
 
-Each run opens the built site, checks that the welcome screen reveals nothing, completes the practice and every recorded trial, makes **one reach deliberately slowly** (checking that "Too slow" appears exactly after the reaches recorded as too slow), releases the mouse once mid-reach and resumes, answers the reflection questions, exercises the results page (including the path-error chart), downloads all three files, and compares the downloaded metrics with the directions the simulated participant actually aimed in, including the whole-path error of each straight reach. With `--class`, it then shares the session from the results page and checks it on the class view in both measures.
+Each run opens the built site, checks that the welcome screen reveals nothing, completes the practice and every recorded trial, makes **one reach deliberately slowly** (checking that "Too slow" appears exactly after the reaches recorded as too slow), releases the mouse once mid-reach and resumes, answers the reflection questions, checks the results page (a single chart with the three phases labelled, one marker per analysed reach, a card per phase saying what happened, what to look for and why, the catch trials named, the strategy note, a working tooltip, and none of the detailed analysis), downloads all three files, and compares the downloaded metrics with the directions the simulated participant actually aimed in, including the whole-path error of each straight reach. With `--class`, it then shares the session from the results page and checks it on the class view in both measures.
 
 **What these runs establish.** In real Chrome and Edge: Pointer Lock, trusted input, the trial engine, recording, analysis, results page and downloads agree with one another; the condition is not shown before the reveal; the speed note follows the recorded movement time; sharing works end to end through Cloudflare's runtime and D1.
 
@@ -100,8 +102,9 @@ Please run through this on an ordinary laptop with an ordinary mouse, in Chrome 
 - [ ] Partway through, the dot starts going off to one side (sudden) or drifts gradually (gradual), with nothing announcing it.
 
 **Results**
-- [ ] "Time taken" fits your slot; the Speed line reports how many reaches were slow.
-- [ ] The path-error chart jumps when the rotation starts and shrinks afterwards; your catch trials and first aftereffect reaches look plausible.
+- [ ] The page is short enough to read in a minute or two: the reveal, one chart, three phase cards.
+- [ ] On the chart, your training reaches sit around 0, the perturbation shows a jump that shrinks, and your catch trials and first aftereffect reaches look plausible. The cards' "Look for" lines match what you see.
+- [ ] A full session fits your slot (time it; the detailed view, switched off, would also report it).
 - [ ] All three downloads save, and the CSV opens in a spreadsheet.
 
 **Class sharing (if set up)**

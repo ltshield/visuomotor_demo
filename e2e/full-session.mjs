@@ -342,69 +342,55 @@ try {
   await page.waitForSelector('[data-testid="revealed-condition"]');
   const revealed = (await page.getByTestId('revealed-condition').innerText()).trim();
   console.log(`  revealed condition: ${revealed}`);
-  await page.waitForFunction(() => document.querySelectorAll('svg.recharts-surface').length >= 2);
+  // The page students see: one chart of deviation from their normal reach, in three phases, with a card per phase.
+  await page.waitForFunction(() => document.querySelectorAll('#deviation-chart svg.recharts-surface').length >= 1);
   await sleep(400);
-  check('per-trial charts are drawn', (await page.locator('svg.recharts-surface').count()) >= 2);
-  check('movement overlay panels are drawn', (await page.locator('.path-panel svg').count()) >= 4);
-  check('overlay panels contain recorded paths', (await page.locator('.path-panel polyline.path-hit').count()) >= 10);
+  check('the deviation chart is drawn', (await page.locator('#deviation-chart svg.recharts-surface').count()) === 1);
+  const chartText = await page.locator('#deviation-chart').evaluate((el) => el.textContent ?? '');
+  check('the chart labels the three phases with numbers', /1 · Training \(baseline\)/.test(chartText) && /2 · Perturbation/.test(chartText) && /3 · Aftereffect/.test(chartText));
+  check('the chart names its 0 line as the student’s normal reach', /your normal reach/.test(chartText));
+  const cardTexts = await page.locator('.phase-card').allInnerTexts();
+  check(
+    'three phase cards say what happened, what to look for and why',
+    cardTexts.length === 3 && cardTexts.every((t) => /What happened/i.test(t) && /Look for/i.test(t) && /Why/i.test(t)),
+    `${cardTexts.length} cards`,
+  );
+  check('the cards explain baseline, adaptation and aftereffect', /your baseline/.test(cardTexts[0] ?? '') && /is adaptation\./.test(cardTexts[1] ?? '') && /is an aftereffect\./.test(cardTexts[2] ?? ''));
+  const detailedSelectors = ['#direction-error-chart', '#path-error-chart', '.summary-table', '.path-panel', '#trial-inspector', '[data-testid="catch-callout"]', '.results-toolbar'];
+  let detailedShown = 0;
+  for (const selector of detailedSelectors) detailedShown += await page.locator(selector).count();
+  check('none of the detailed analysis is shown to students', detailedShown === 0, `${detailedShown} detailed elements`);
+  check('the results page shows a single chart', (await page.locator('.viz-card').count()) === 1);
   const resultsText = await page.locator('body').innerText();
-  check('debrief explains adaptation and aftereffects', /visuomotor adaptation/i.test(resultsText) && /aftereffects/i.test(resultsText));
-  check('debrief warns that short sessions may show little', /little or no measurable/i.test(resultsText));
   check('results show no class or population averages', !/class average|population average|other students scored|percentile/i.test(resultsText));
-  await page.screenshot({ path: path.join(outDir, '06-results-hand.png'), fullPage: true });
+  await page.screenshot({ path: path.join(outDir, '06-results.png'), fullPage: true });
 
-  // Catch-trial callout, metric explanations and the participant's own strategy answer.
-  const hasCallout = (await page.getByTestId('catch-callout').count()) > 0;
-  const calloutText = hasCallout ? await page.getByTestId('catch-callout').innerText() : '';
+  // Catch trials are explained where they happen; the participant's own strategy answer comes after the cards.
+  const catchNoteCount = await page.getByTestId('phase-catch-note').count();
+  const catchNoteText = catchNoteCount > 0 ? await page.getByTestId('phase-catch-note').innerText() : '';
   if (linkName === 'custom') {
-    // This custom protocol has no catch trials, so there is nothing for a callout to report.
-    check('no catch-trial callout when catch trials are switched off', !hasCallout);
+    // This custom protocol has no catch trials, so there is nothing to explain.
+    check('no catch-trial note when catch trials are switched off', catchNoteCount === 0);
     check('the results page labels the session as a custom protocol', /Custom protocol: set up by your instructor/.test(resultsText) && /^Custom: /.test(revealed));
   } else {
-    check('the catch-trial callout names the trial and says the rotation was removed', /On trial \d+, the rotation was secretly removed without warning\./.test(calloutText));
-    check('the callout gives the value with its direction in words', /Your hand deviated (0°|[+−]\d+(\.\d)?° \((clockwise|counterclockwise)\))/.test(calloutText), calloutText.split('\n')[1] ?? '');
+    check('the perturbation card explains the catch trials', /the rotation was secretly switched off for one reach/.test(catchNoteText), catchNoteText.slice(0, 40));
     check('a standard session carries no custom label', !/Custom protocol/.test(resultsText));
   }
-  const notes = page.locator('.info-button');
-  check('metric explanations are offered and start collapsed', (await notes.count()) >= 4 && (await page.locator('.info-text').count()) === 0, `${await notes.count()} notes`);
-  await page.getByRole('button', { name: 'Path efficiency' }).click();
-  check('an explanation opens on click', /1\.0 = a perfectly straight line/.test(await page.locator('.info-text').first().innerText()));
-  await page.getByRole('button', { name: 'Path efficiency' }).click();
-  check('and closes again', (await page.locator('.info-text').count()) === 0);
   const answerText = await page.getByTestId('strategy-answer').innerText();
-  check('the debrief shows the strategy answer and the note', /You answered: Somewhat\./.test(answerText) && /both can produce aftereffects/.test(answerText));
-  if (hasCallout) await page.getByTestId('catch-callout').screenshot({ path: path.join(outDir, '06b-callout.png') });
+  check('the strategy answer and the note follow the cards', /You answered: Somewhat\./.test(answerText) && /both can produce aftereffects/.test(answerText));
+  await page.locator('.phase-guide').screenshot({ path: path.join(outDir, '06b-phases.png') });
 
-  // Hover layer and inspection.
-  const plot = page.locator('#direction-error-chart .viz-plot');
+  // Hover layer.
+  const plot = page.locator('#deviation-chart .viz-plot');
   await plot.scrollIntoViewIfNeeded();
   await sleep(250);
   const box = await plot.boundingBox();
   await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.5);
   await sleep(200);
-  check('hovering the chart shows a tooltip', (await page.locator('.viz-tooltip').count()) > 0);
+  const tooltipText = (await page.locator('.viz-tooltip').count()) > 0 ? await page.locator('.viz-tooltip').innerText() : '';
+  check('hovering the chart shows the reach in a tooltip', /compared with your normal reach/.test(tooltipText), tooltipText.split('\n')[0] ?? '');
   await page.screenshot({ path: path.join(outDir, '07-results-tooltip.png') });
-  await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.5);
-  await sleep(700);
-  const inspectedAfterClick = await page.locator('.inspector-slider strong').innerText();
-  check('clicking a chart point opens that reach in the inspector', Number(inspectedAfterClick) > 1, `trial ${inspectedAfterClick}`);
-  await page.getByRole('button', { name: 'Next →' }).click();
-  check(
-    'the inspector steps to the next reach',
-    Number(await page.locator('.inspector-slider strong').innerText()) === Number(inspectedAfterClick) + 1,
-  );
-  await page.locator('#trial-inspector').screenshot({ path: path.join(outDir, '08-inspector.png') });
-
-  await page.getByRole('button', { name: 'The cursor as displayed' }).click();
-  await sleep(500);
-  check('cursor view explains hidden-cursor reaches', /cursor was hidden on these reaches/i.test(await page.locator('.path-panel-grid').innerText()));
-  await page.screenshot({ path: path.join(outDir, '09-results-cursor.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Your hand (mouse)' }).click();
-
-  // Table view.
-  await page.locator('summary', { hasText: 'Show the value for every reach' }).click();
-  const tableRows = await page.locator('.trial-table tbody tr').count();
-  check('table view lists every reach', tableRows === log.length, `${tableRows} rows`);
+  await page.mouse.move(5, 5);
 
   // ---- 6. Downloads ---------------------------------------------------------
   console.log('\nDownloads');
@@ -432,7 +418,8 @@ try {
   const structure = session.preset.structure;
   const firstCatch = finals.find((t) => t.isCatch);
   if (structure.adaptation.catchSlots.length > 0) {
-    check('the callout value is the first catch trial’s initial hand direction', firstCatch && calloutText.includes(`On trial ${firstCatch.trialNumber},`) && calloutText.includes(`${Math.abs(firstCatch.metrics.hand.initialDirectionErrorDeg).toFixed(1).replace(/\.0$/, '')}°`), firstCatch ? firstCatch.metrics.hand.initialDirectionErrorDeg.toFixed(2) : '');
+    const catchNumbers = finals.filter((t) => t.isCatch).map((t) => t.trialNumber);
+    check('the catch-trial note names the catch trials that ran', catchNumbers.length > 0 && catchNumbers.every((n) => new RegExp(`\\b${n}\\b`).test(catchNoteText)), catchNumbers.join(', '));
   } else {
     check('a protocol with catch trials off ran none', !firstCatch);
   }
@@ -502,7 +489,9 @@ try {
     worstPath = Math.max(worstPath, Math.abs(seen.meanSignedLateralDeviation - (arrivalRadius * Math.sin((seenDeg * Math.PI) / 180)) / 2));
   });
   check('whole-path error of the seen path matches the straight path that was made', worstPath < 2.5, `worst difference ${worstPath.toFixed(2)} units`);
-  check('the path-error chart is drawn on the results page', (await page.locator('#path-error-chart .recharts-surface').count()) === 1);
+  // The chart on the page agrees with the file: one marker per analysed reach (circles, and diamonds for catch trials).
+  const chartMarkers = await page.locator('#deviation-chart .recharts-line-dots circle, #deviation-chart .recharts-line-dots polygon').count();
+  check('the chart draws one marker per analysed reach', chartMarkers === finals.filter((t) => t.valid).length, `${chartMarkers} markers`);
   // The speed instruction: the verdict follows the recorded movement time, and the note appeared exactly when it was given.
   const limitMs = session.preset.timing.maxMovementMs;
   check('the preset asks for quick reaches (500 ms)', limitMs === 500, `${limitMs} ms`);
@@ -520,9 +509,7 @@ try {
   const eventLines = eventsFile.text.trimEnd().split('\n');
   check('event CSV has one row per recorded sample', eventLines.length - 1 === totalSamples, `${totalSamples} samples`);
 
-  // Summary table on the page agrees with the file.
   const summary = session.summary;
-  check('page summary matches the downloaded summary', resultsText.includes(`${summary.trialsValid} of ${summary.trialsScheduled}`));
 
   // ---- 6b. Share with the class (opt-in) ------------------------------------
   console.log('\nClass sharing');

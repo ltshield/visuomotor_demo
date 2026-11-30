@@ -15,6 +15,7 @@ import {
   catchCallout,
   catchComparisons,
   describeDirection,
+  deviationFromBaseline,
   formatDuration,
   groupAverages,
   initialErrorFor,
@@ -491,6 +492,43 @@ describe('whole-path error of the seen path', () => {
   it('is averaged over valid reaches by groupAverages', () => {
     const a = groupAverages(sudden, [1, 2, 3]);
     expect(a.pathErrorPct).toBeCloseTo(expected(3), 4);
+  });
+});
+
+describe('deviation from the participant’s own baseline', () => {
+  const R = ARRIVAL * D;
+  const expected = (errorDeg: number) => ((R * Math.sin((errorDeg * Math.PI) / 180)) / 2 / D) * 100;
+
+  it('subtracts the baseline average, so baseline reaches sit at 0 and later ones show the change', () => {
+    const points = trialPoints(sudden);
+    const { values, baselinePct } = deviationFromBaseline(points);
+    // The scripted participant aims 3° off on every baseline reach.
+    expect(baselinePct).toBeCloseTo(expected(3), 6);
+    points.forEach((p, i) => {
+      if (p.phase === 'baseline') expect(values[i]).toBeCloseTo(0, 6);
+    });
+    // Aftereffect reaches aim −18°: their deviation from the 3° baseline is shown, not their raw value.
+    const after = points.findIndex((p) => p.phase === 'aftereffect');
+    expect(values[after]).toBeCloseTo(expected(-18) - expected(3), 6);
+    // A rotated reach (hand −35°, cursor +10° off) sits above 0.
+    const rotated = points.findIndex((p) => p.rotationDeg === 45);
+    expect(values[rotated]).toBeCloseTo(expected(10) - expected(3), 6);
+    expect(values).toHaveLength(points.length);
+  });
+
+  it('leaves invalid reaches as gaps and ignores them in the baseline average', () => {
+    const points = trialPoints(withTimeout(sudden, 2));
+    const { values, baselinePct } = deviationFromBaseline(points);
+    expect(values[1]).toBeNull();
+    expect(baselinePct).toBeCloseTo(expected(3), 6);
+  });
+
+  it('subtracts nothing when no baseline reach has a value (0 is then a straight path)', () => {
+    const points = trialPoints(sudden).map((p) => (p.phase === 'baseline' ? { ...p, pathErrorPct: null } : p));
+    const { values, baselinePct } = deviationFromBaseline(points);
+    expect(baselinePct).toBeNull();
+    const after = points.findIndex((p) => p.phase === 'aftereffect');
+    expect(values[after]).toBeCloseTo(expected(-18), 6);
   });
 });
 

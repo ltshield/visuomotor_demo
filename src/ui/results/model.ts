@@ -110,6 +110,38 @@ export function trialPoints(session: SessionRecord): TrialPoint[] {
   }));
 }
 
+// ---------------------------------------------------------------------------
+// Deviation from the participant's own baseline (the simple results chart)
+// ---------------------------------------------------------------------------
+
+export interface DeviationSeries {
+  /** One value per trial, in trial order: path error minus the baseline average (% of D); null = no value. */
+  values: Array<number | null>;
+  /**
+   * The participant's average path error over their valid baseline reaches
+   * (% of D), which was subtracted; null when no baseline reach had a value,
+   * in which case nothing is subtracted and 0 means a straight path.
+   */
+  baselinePct: number | null;
+}
+
+/**
+ * Each reach's whole-path error relative to the participant's OWN baseline:
+ * 0 is "your normal reach", so habitual curvature (a mouse that always arcs
+ * one way) does not masquerade as learning, and the aftereffect can be read
+ * straight off the 0 line.
+ */
+export function deviationFromBaseline(points: readonly TrialPoint[]): DeviationSeries {
+  const baseline = points
+    .filter((p) => p.phase === 'baseline' && !p.isCatch && p.pathErrorPct !== null)
+    .map((p) => p.pathErrorPct as number);
+  const baselinePct = baseline.length > 0 ? baseline.reduce((a, b) => a + b, 0) / baseline.length : null;
+  return {
+    baselinePct,
+    values: points.map((p) => (p.pathErrorPct === null ? null : p.pathErrorPct - (baselinePct ?? 0))),
+  };
+}
+
 /** The initial direction error a chart should plot for the chosen path (null = nothing to plot). */
 export function initialErrorFor(point: TrialPoint, kind: PathKind): number | null {
   return kind === 'hand' ? point.handInitialDeg : point.cursorInitialDeg;

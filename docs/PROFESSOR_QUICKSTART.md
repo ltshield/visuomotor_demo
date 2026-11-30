@@ -24,7 +24,7 @@ A laptop or desktop, a **physical mouse** (trackpads work poorly), **Chrome or E
 1. **Before class**, on the instructor page, pick a class code (for example `NEURO451`), open the class view and put it on the projector. It refreshes every 15 seconds.
 2. Share one student link. Say only: *"Follow the on-screen instructions, make each reach one quick movement, and don't discuss it until everyone has finished."*
 3. Students press **Start**, make 6 practice reaches, then 40 recorded reaches (two to four minutes).
-4. They answer three optional questions, then see the reveal and their own results.
+4. They answer three optional questions, then see the reveal and a short results page: one chart of how far each of their reaches strayed from their own normal reach, split into **1 Training (baseline)**, **2 Perturbation** and **3 Aftereffect**, with a card for each saying what happened, what to look for and why.
 5. Tell them the class code. At the bottom of their results they type it and press **Share anonymously** (optional; never automatic). Their curve appears on the projector.
 6. Ask them to **download their session file** or take screenshots before closing the tab: their full results are kept nowhere else.
 
@@ -49,7 +49,7 @@ Discussion prompts: Where did your hand aim while the rotation was on? What happ
 
 ## Before first use
 
-The software passes its automated tests, including complete simulated sessions in Chrome and Edge, but **please try it yourself with a physical mouse**: check the dot speed, the pace of the "Too slow" note, and that a full session fits your slot (the results page reports the time taken). If you set up class sharing, share a test session to a test code and delete it afterwards ([DEPLOYMENT.md](DEPLOYMENT.md)).
+The software passes its automated tests, including complete simulated sessions in Chrome and Edge, but **please try it yourself with a physical mouse**: check the dot speed, the pace of the "Too slow" note, and that a full session fits your slot (time it; the downloaded session file records the exact duration). If you set up class sharing, share a test session to a test code and delete it afterwards ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Data and privacy
 

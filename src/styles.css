@@ -1301,3 +1301,98 @@ legend,
     flex-wrap: wrap;
   }
 }
+
+/* ---------- results: the three phases (the simple student page) ---------- */
+
+/* The simple reveal is a single sentence: no gap under it. */
+.reveal > .lede:last-child {
+  margin-bottom: 0;
+}
+
+.phase-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.phase-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+
+/* The same wash as the perturbation block on the chart, so card and block pair up. */
+.phase-card.phase-adaptation {
+  background: #f0efec;
+}
+
+.phase-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.phase-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--text);
+  color: var(--surface);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.phase-meta {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.phase-card dl {
+  margin: 0;
+}
+
+.phase-card dt {
+  margin-top: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.phase-card dd {
+  margin: 2px 0 0;
+}
+
+.phase-extra {
+  margin: 10px 0 0;
+  font-size: 0.9rem;
+}
+
+.phase-catch-mark {
+  vertical-align: -1px;
+  margin-right: 2px;
+}
+
+.strategy-note {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 0 0 28px;
+}
+
+@media (max-width: 820px) {
+  .phase-guide {
+    grid-template-columns: 1fr;
+  }
+}

@@ -71,8 +71,8 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
         <>
           <p className="small muted">
             Optional. This adds an <strong>anonymous</strong> summary to a class view your professor can show: two
-            numbers per reach (your initial direction error and the path error of the cursor), which version you did,
-            and your answer to the question about adjusting your aim. No name, no movement traces and nothing about this computer is sent, and nobody
+            numbers per reach (the direction your hand set off in, and how far the cursor’s path strayed from the
+            straight line), which version you did, and your answer to the question about adjusting your aim. No name, no movement traces and nothing about this computer is sent, and nobody
             can tell which line is yours.
           </p>
           <form className="share-form" onSubmit={share}>
