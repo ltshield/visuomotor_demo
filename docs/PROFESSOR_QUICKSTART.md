@@ -57,7 +57,7 @@ Copy and paste, replacing `NEURO451` with your section code. It says nothing abo
 
 ## Reading the class view
 
-- **Path error** (the one measure on the projector): how far each student's cursor path strayed from the straight line to the target, as a percentage of the reach distance. It jumps when the rotation appears, shrinks as students adapt, and goes **negative** on the catch trials and in the aftereffect block if the adaptation carried over. Sudden students experience a large error that decays; gradual students never experience a large error. That contrast is the point of the two versions.
+- **Path error** (the one measure on the projector): how far each reach's path veered to the side of a straight line, as a percentage of the reach distance (0% = straight; positive = the way the rotation pushes). It jumps up when the rotation appears and shrinks as students learn to compensate. On catch trials and after the rotation is removed, it dips **below zero**: the compensation is still there with nothing to cancel, so reaches veer the other way. That dip is the evidence of learning. Sudden students experience a large error that decays; gradual students never experience a large error. That contrast is the point of the two versions.
 - **Expect partial effects.** After a short session the aftereffect is usually a path error of about 8–16%, which is what a reach veering 10–20° off gives (a full 45° veer would be about 33%). Single students are noisy. The class mean, with its ±1 SD band, is where the pattern is clearest. Everything on the page is descriptive, not a statistical test.
 - Each shared reach also carries its initial direction (where the hand set off, a quarter of the way out). The projector does not show it, but it is in the exported data.
 
