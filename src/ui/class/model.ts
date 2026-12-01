@@ -107,9 +107,10 @@ export interface ClassModel {
 }
 
 const PHASE_LABELS: Record<WirePhase, string> = {
-  baseline: 'Baseline',
-  adaptation: 'Rotation block',
-  aftereffect: 'Aftereffect block',
+  // The same numbered names as the student's results page, so students recognise the phases on the projector.
+  baseline: '1 · Training (baseline)',
+  adaptation: '2 · Perturbation',
+  aftereffect: '3 · Aftereffect',
 };
 
 const validValues = (session: ClassSession, metric: ClassMetric, keep: (t: WireTrial) => boolean): number[] =>

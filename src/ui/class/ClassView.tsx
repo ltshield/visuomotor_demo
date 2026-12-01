@@ -288,7 +288,7 @@ function ClassChart({ view }: { view: ClassViewModel }) {
               const isCatch = view.catchTrials.includes(trial);
               return (
                 <TooltipCard
-                  heading={`Trial ${trial} · ${isCatch ? 'catch trial (rotation off)' : (band?.label.toLowerCase() ?? '')}`}
+                  heading={`Trial ${trial} · ${isCatch ? 'catch trial (rotation off)' : (band?.label.replace(/^\d+ · /, '') ?? '')}`}
                   rows={shown.map((series) => {
                     const stats = series.perTrial[trial - 1];
                     return {
