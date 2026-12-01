@@ -19,7 +19,7 @@
 
 import { useState } from 'react';
 import { buildParticipantLink } from '../core/assignment';
-import { CLASS_CODE_MAX, MAX_SESSIONS_PER_CLASS, normalizeClassCode } from '../core/classWire';
+import { CLASS_CODE_MAX, EVERYONE_CODE, MAX_SESSIONS_PER_CLASS, normalizeClassCode } from '../core/classWire';
 import {
   AFTEREFFECT_OPTIONS,
   ANGLE_OPTIONS,
@@ -296,22 +296,45 @@ function LinksPanel({ settings, base }: { settings: InstructorSettings; base: st
 function ClassPanel({ origin }: { origin: string }) {
   const [typed, setTyped] = useState('');
   const code = normalizeClassCode(typed);
+  const isEveryone = code === EVERYONE_CODE;
   const url = code ? `${origin}${classPath(code)}` : '';
 
   return (
     <section className="card">
       <h2>See the whole class on the projector</h2>
       <p>
-        Students can add an anonymous summary of their results to a class view, which you open on the projector. Their
-        curves appear as they share.
+        Students can add an anonymous summary of their results to the class views, which you open on the projector.
+        Their curves appear as they share. There are two kinds of view:
       </p>
-      <ol className="plain-list">
+      <ul className="plain-list">
         <li>
-          <strong>Choose a class code.</strong> Any letters and digits, up to {CLASS_CODE_MAX}, such as NEURO451. Use
-          a new code for each class or section; there is nothing to register.
+          <strong>Everyone:</strong> every session shared from this site, from every section. Students get there just
+          by pressing Share anonymously; no code is needed.
         </li>
         <li>
-          <strong>Open the class view</strong> below and put it on the projector.
+          <strong>One section:</strong> only the students who also typed that section’s code. They appear in the
+          everyone view too, stored once, so nobody is counted twice.
+        </li>
+      </ul>
+      <CopyableLink
+        title="Everyone view"
+        detail="Every session shared from this site, whatever section code was used (or none). It refreshes itself every 15 seconds."
+        url={`${origin}${classPath(EVERYONE_CODE)}`}
+      />
+      <p style={{ marginTop: 12 }}>
+        <a className="button primary" href={classPath(EVERYONE_CODE)} target="_blank" rel="noopener noreferrer" data-testid="open-everyone-view">
+          Open the everyone view
+        </a>
+      </p>
+      <h3>A view for one section</h3>
+      <ol className="plain-list">
+        <li>
+          <strong>Choose a section code.</strong> Any letters and digits, up to {CLASS_CODE_MAX}, such as NEURO451
+          (but not {EVERYONE_CODE}, which is the everyone view). Use a new code for each section; there is nothing to
+          register.
+        </li>
+        <li>
+          <strong>Open the section view</strong> below and put it on the projector.
         </li>
         <li>
           <strong>Tell students the code.</strong> When they reach their results they scroll to “Share your results
@@ -341,10 +364,18 @@ function ClassPanel({ origin }: { origin: string }) {
       </div>
       {code && (
         <>
-          <CopyableLink title="Class view" detail={`Shows every session shared with the code ${code}. It refreshes itself every 15 seconds.`} url={url} />
+          <CopyableLink
+            title="Class view"
+            detail={
+              isEveryone
+                ? `${EVERYONE_CODE} is the everyone view (above), not a section: it shows every session shared.`
+                : `Shows every session shared with the code ${code}. It refreshes itself every 15 seconds.`
+            }
+            url={url}
+          />
           <p style={{ marginTop: 12 }}>
             <a className="button primary" href={classPath(code)} target="_blank" rel="noopener noreferrer" data-testid="open-class-view">
-              Open the class view for {code}
+              {isEveryone ? 'Open the everyone view' : `Open the class view for ${code}`}
             </a>
           </p>
         </>
@@ -356,8 +387,8 @@ function ClassPanel({ origin }: { origin: string }) {
         </li>
         <li>
           A class code is not a password: anyone who knows it can share to it or open its view. The data is anonymous
-          and holds nothing sensitive, but do not treat the code as private. A code holds up to{' '}
-          {MAX_SESSIONS_PER_CLASS} sessions.
+          and holds nothing sensitive, but do not treat the code as private. A section code holds up to{' '}
+          {MAX_SESSIONS_PER_CLASS} sessions, and each view draws at most {MAX_SESSIONS_PER_CLASS}.
         </li>
       </ul>
     </section>

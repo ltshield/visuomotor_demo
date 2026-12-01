@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * The opt-in "Share your results with the class" section: nothing is sent
- * until the student types a code and presses the button, the code is never
+ * until the student presses the button, the optional section code is never
  * pre-filled, and every outcome is reported in words.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -27,7 +27,7 @@ const ok = () =>
     headers: { 'content-type': 'application/json' },
   });
 
-const codeField = () => screen.getByLabelText(/Class code/) as HTMLInputElement;
+const codeField = () => screen.getByLabelText(/Section code/) as HTMLInputElement;
 const shareButton = () => screen.getByRole('button', { name: /Share anonymously|Sharing/ }) as HTMLButtonElement;
 
 describe('share with the class', () => {
@@ -37,7 +37,8 @@ describe('share with the class', () => {
     render(<ShareWithClass session={session} fetchImpl={fetchImpl} />);
     // Not pre-filled, not even from the address.
     expect(codeField().value).toBe('');
-    expect(shareButton().disabled).toBe(true);
+    // The code is optional, so the button is ready, but only a press sends anything.
+    expect(shareButton().disabled).toBe(false);
     expect(fetchImpl).not.toHaveBeenCalled();
     window.history.replaceState(null, '', '/');
   });
@@ -60,7 +61,7 @@ describe('share with the class', () => {
     render(<ShareWithClass session={session} fetchImpl={fetchImpl} onShared={onShared} />);
     fireEvent.change(codeField(), { target: { value: 'neuro451' } });
     fireEvent.click(shareButton());
-    await waitFor(() => expect(screen.getByTestId('share-success').textContent).toContain('Your data has been added to the class view.'));
+    await waitFor(() => expect(screen.getByTestId('share-success').textContent).toBe('Your data has been added to the class view of everyone and to section NEURO451.'));
     expect(onShared).toHaveBeenCalledWith('NEURO451');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body));
@@ -68,6 +69,30 @@ describe('share with the class', () => {
     expect(body.trials).toHaveLength(session.schedule.length);
     expect(body.consciousAdjustment).toBe('no');
     expect(JSON.stringify(body)).not.toContain('PRIVATE-NOTE');
+  });
+
+  it('with no code, shares with the everyone view only', async () => {
+    const everyoneOnly = () =>
+      new Response(JSON.stringify({ ok: true, classCode: '', trials: 40, replaced: false }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    const fetchImpl = vi.fn<FetchLike>(async () => everyoneOnly());
+    const onShared = vi.fn();
+    render(<ShareWithClass session={session} fetchImpl={fetchImpl} onShared={onShared} />);
+    fireEvent.click(shareButton());
+    await waitFor(() => expect(screen.getByTestId('share-success').textContent).toBe('Your data has been added to the class view of everyone.'));
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).classCode).toBe('');
+    expect(onShared).toHaveBeenCalledWith('');
+  });
+
+  it('treats “ALL” (the name of the everyone view) as no section code', async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => ok());
+    render(<ShareWithClass session={session} fetchImpl={fetchImpl} />);
+    fireEvent.change(codeField(), { target: { value: ' all ' } });
+    fireEvent.click(shareButton());
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body)).classCode).toBe('');
   });
 
   it('shows the server’s reason when sharing fails', async () => {
@@ -85,7 +110,7 @@ describe('share with the class', () => {
   it('shows exactly what would be sent, before anything is sent', () => {
     render(<ShareWithClass session={session} fetchImpl={vi.fn<FetchLike>()} />);
     const preview = JSON.parse(screen.getByTestId('share-preview').textContent ?? '');
-    expect(preview.classCode).toBe('(the code you enter)');
+    expect(preview.classCode).toBe('(the section code you enter, or nothing)');
     expect(preview.trials).toHaveLength(session.schedule.length);
     expect(Object.keys(preview.trials[0]).sort()).toEqual(['catch', 'err', 'i', 'pe', 'phase', 'rot', 'valid']);
   });
@@ -93,6 +118,6 @@ describe('share with the class', () => {
   it('does not offer to share a second run', () => {
     render(<ShareWithClass session={{ ...session, runNumber: 2 }} fetchImpl={vi.fn<FetchLike>()} />);
     expect(screen.getByTestId('share-unavailable').textContent).toContain('Only the first run');
-    expect(screen.queryByLabelText(/Class code/)).toBeNull();
+    expect(screen.queryByLabelText(/Section code/)).toBeNull();
   });
 });

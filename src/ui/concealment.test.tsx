@@ -257,6 +257,7 @@ describe('Instructor page', () => {
     expect(value('Random assignment link address')).toBe(base);
     expect(value('Sudden 45° link address')).toBe(`${base}?c=k7m2`);
     expect(value('Gradual 0°→45° link address')).toBe(`${base}?c=p4x9`);
-    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(3);
+    // Three participant links and the everyone view.
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(4);
   });
 });

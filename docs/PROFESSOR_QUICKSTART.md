@@ -21,11 +21,11 @@ A laptop or desktop, a **physical mouse** (trackpads work poorly), **Chrome or E
 
 ## Running it in class
 
-1. **Before class**, on the instructor page, pick a class code (for example `NEURO451`), open the class view and put it on the projector. It refreshes every 15 seconds.
+1. **Before class**, on the instructor page, pick a section code (for example `NEURO451`), open that section's class view and put it on the projector. It refreshes every 15 seconds. (The **everyone** view, `/class/ALL`, shows every student who has shared from any section.)
 2. Share one student link. Say only: *"Follow the on-screen instructions, make each reach one quick movement, and don't discuss it until everyone has finished."*
 3. Students press **Start**, make 6 practice reaches, then 40 recorded reaches (two to four minutes).
 4. They answer three optional questions, then see the reveal and a short results page: one chart of how far each of their reaches strayed from their own normal reach, split into **1 Training (baseline)**, **2 Perturbation** and **3 Aftereffect**, with a card for each saying what happened, what to look for and why.
-5. Tell them the class code. At the bottom of their results they type it and press **Share anonymously** (optional; never automatic). Their curve appears on the projector.
+5. Tell them the section code. At the bottom of their results they type it and press **Share anonymously** (optional; never automatic). Their curve appears in the section view and in the everyone view. A student who shares without a code appears only in the everyone view.
 6. Ask them to **download their session file** or take screenshots before closing the tab: their full results are kept nowhere else.
 
 ## Reading the class view

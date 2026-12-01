@@ -2,7 +2,8 @@
  * ClassView.tsx — the professor's class view (`/class/<CODE>`), meant for the
  * classroom projector. Not part of the student flow.
  *
- * It shows every anonymous session shared with one class code: each student
+ * It shows every anonymous session shared with one section code, or, at
+ * `/class/ALL` (the everyone view), every session shared at all: each student
  * as a thin line against trial number, with the mean and a ±1 SD band on top,
  * one colour per standard version. The measure is the path error of the
  * cursor, the same idea as the students' own results chart. It asks the server
@@ -42,7 +43,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { normalizeClassCode, type ClassResponse } from '../../core/classWire';
+import { EVERYONE_CODE, MAX_SESSIONS_PER_CLASS, normalizeClassCode, type ClassResponse } from '../../core/classWire';
 import { fetchClass, type FetchLike } from '../classClient';
 import { formatSignedDeg, formatSignedPct } from '../presetText';
 import { AXIS_TICK, LegendRow, TooltipCard, VIZ, diamondPoints, type LegendItem } from '../results/chartTheme';
@@ -563,6 +564,7 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
     );
   }
 
+  const everyone = classCode === EVERYONE_CODE;
   const view = model.views.find((v) => v.key === viewKey) ?? model.views[0];
   const others = model.views.filter((v) => !v.standard);
   const hidden = view.series.reduce((n, s) => n + Math.max(0, s.sessions.length - MAX_LINES_PER_SERIES), 0);
@@ -585,8 +587,8 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
     <main className="page wide class-view">
       <header className="class-header">
         <div>
-          <p className="class-eyebrow">Class results</p>
-          <h1 data-testid="class-code">{classCode}</h1>
+          <p className="class-eyebrow">{everyone ? 'Class results: all sections' : 'Class results: section'}</p>
+          <h1 data-testid="class-code">{everyone ? 'Everyone' : classCode}</h1>
         </div>
         <div className="class-status" aria-live="polite">
           <p data-testid="class-updated">
@@ -601,10 +603,19 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
         </div>
       </header>
 
-      <p className="class-join">
-        Students: finish the activity at <strong>{window.location.host}</strong>, then scroll to “Share your results
-        with the class” at the bottom of your results and enter the code <strong>{classCode}</strong>.
-      </p>
+      {everyone ? (
+        <p className="class-join" data-testid="class-join">
+          Everyone who has shared, from every section. Students: finish the activity at{' '}
+          <strong>{window.location.host}</strong>, then scroll to “Share your results with the class” at the bottom of
+          your results and press <strong>Share anonymously</strong>. A section code is optional; every share appears here.
+        </p>
+      ) : (
+        <p className="class-join" data-testid="class-join">
+          Students: finish the activity at <strong>{window.location.host}</strong>, then scroll to “Share your results
+          with the class” at the bottom of your results and enter the section code <strong>{classCode}</strong>. Shares
+          here also appear in the view of everyone.
+        </p>
+      )}
 
       {problem && (
         <p className="notice" role="alert" data-testid="class-problem">
@@ -626,7 +637,7 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
             ))}
           </select>
           <p className="small muted">
-            This class also has submissions from {others.length === 1 ? 'another protocol' : 'other protocols'}. Sessions
+            {everyone ? 'There are also' : 'This class also has'} submissions from {others.length === 1 ? 'another protocol' : 'other protocols'}. Sessions
             from different protocols are never pooled: each has its own view.
           </p>
         </div>
@@ -656,7 +667,8 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
       <p className="small muted class-footer">
         Anonymous by design: students share a summary only if they choose to, with no name, account or device details,
         and the server keeps no record of who sent what. A line on this page cannot be traced to a student.
-        {data?.truncated && ' This class holds more submissions than can be shown; the earliest by id are displayed.'}
+        {data?.truncated &&
+          ` ${everyone ? 'More sessions have been shared' : 'This class holds more submissions'} than can be shown (${MAX_SESSIONS_PER_CLASS}); a selection by random id is displayed.`}
       </p>
     </main>
   );

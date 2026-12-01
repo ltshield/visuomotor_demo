@@ -59,7 +59,17 @@ describe('class view', () => {
     await waitFor(() => expect(screen.getByTestId('class-empty').textContent).toContain('Nobody has shared yet'));
     expect(screen.getByTestId('class-updated').textContent).toMatch(/^Last updated /);
     expect(screen.getByTestId('class-total').textContent).toBe('0');
-    expect(document.body.textContent).toContain('enter the code NEURO451');
+    expect(document.body.textContent).toContain('enter the section code NEURO451');
+    expect(screen.getByTestId('class-join').textContent).toContain('also appear in the view of everyone');
+  });
+
+  it('the everyone view is titled Everyone and says no code is needed', async () => {
+    const fetchImpl = server(() => json({ ...response([session(SUDDEN_45_V4.id, -20)]), classCode: 'ALL' }));
+    render(<ClassView code="all" fetchImpl={fetchImpl} pollMs={60_000} />);
+    expect(fetchImpl.mock.calls[0][0]).toBe('/api/class/ALL');
+    expect(screen.getByTestId('class-code').textContent).toBe('Everyone');
+    expect(screen.getByTestId('class-join').textContent).toContain('A section code is optional; every share appears here.');
+    await waitFor(() => expect(screen.getByTestId('class-total').textContent).toBe('1'));
   });
 
   it('counts each version and reports the class means', async () => {

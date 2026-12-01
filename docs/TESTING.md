@@ -14,7 +14,7 @@ Four layers of checking, and one that still needs a person.
 
 ## Results (30 November 2026)
 
-### Unit tests: 611 passed, 0 failed (22 files)
+### Unit tests: 622 passed, 0 failed (22 files)
 
 | File | Tests | Covers |
 |---|---|---|
@@ -28,18 +28,18 @@ Four layers of checking, and one that still needs a person.
 | `src/core/record.test.ts` | 19 | Every field recorded, schema and app 2.3.0, metrics match the movement, interrupted and timed-out attempts kept |
 | `src/core/export.test.ts` | 24 | JSON round-trip, CSV contents and header, file names |
 | `src/core/classShare.test.ts` | 8 | The anonymous class summary: one entry per reach, both numbers, no samples/free text/device details, accepted by the server's checks |
-| `src/server/classApi.test.ts` | 39 | Schema parity with `db/schema.sql`; storage; atomic batches with roll-back; re-sending replaces; class full; class-code validation; oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
+| `src/server/classApi.test.ts` | 44 | Schema parity with `db/schema.sql`; storage; atomic batches with roll-back; re-sending replaces; class full; class-code validation (optional section code, `ALL` reserved); the everyone view (every section and the unsectioned, each session once, capped, its own ETag); oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
 | `src/input/pointerLock.test.ts` | 10 | Input axis sense, hardware sub-samples, timestamp guard |
 | `src/ui/concealment.test.tsx` | 22 | No revealing words on the welcome, task and reflection screens; identical task markup in both conditions |
 | `src/ui/TaskScreen.test.tsx` | 8 | Mouse events move the dot correctly; pause and resume; sound toggle |
-| `src/ui/route.test.ts` | 6 | `/instructor`, `/class/<CODE>` and the legacy hash addresses |
-| `src/ui/Instructor.test.tsx` | 23 | Preset selector, canonical protection, duration estimate, links, reference text (incl. the speed and centering rules), class-view set-up |
+| `src/ui/route.test.ts` | 7 | `/instructor`, `/class/<CODE>`, `/class` as the everyone view, and the legacy hash addresses |
+| `src/ui/Instructor.test.tsx` | 25 | Preset selector, canonical protection, duration estimate, links, reference text (incl. the speed and centering rules), class-view set-up (everyone view link, section codes, `ALL`) |
 | `src/ui/classClient.test.ts` | 10 | Every server answer, and a missing server, become a sentence; nothing throws |
 | `src/ui/class/model.test.ts` | 12 | Grouping by exact protocol (never pooled), mean and sample SD, per-student summaries, both measures, chart columns |
-| `src/ui/class/ClassView.test.tsx` | 9 | Invalid code, empty class, counts and means, path error only (no measure switch; initial direction still drawable from code), polling with the ETag, keeping data through a failed refresh, stopping on a site without a server |
+| `src/ui/class/ClassView.test.tsx` | 10 | Invalid code, empty class, the everyone view, counts and means, path error only (no measure switch; initial direction still drawable from code), polling with the ETag, keeping data through a failed refresh, stopping on a site without a server |
 | `src/ui/results/model.test.ts` | 57 | Chart numbers equal the recorded movement; path error of the seen path; deviation from the student's own baseline; the running average (5-reach window, within each phase only, catch trials left out, short windows at phase edges); aim vs arrival; catch callout |
 | `src/ui/results/ResultsPage.test.tsx` | 66 | The page students see by default: one-sentence reveal, a single chart with its running average, the three phase cards (sudden, gradual, Quick Demo and custom protocols), catch-trial note, strategy note, no detailed analysis, downloads and sharing. And the detailed view kept behind its switch: reveal facts, callout, explanations, debrief, tables, path-error chart, speed line, inspector |
-| `src/ui/results/ShareWithClass.test.tsx` | 6 | Opt-in only, never pre-filled, validation, success and error messages, preview of what is sent, no sharing of a second run |
+| `src/ui/results/ShareWithClass.test.tsx` | 8 | Opt-in only, never pre-filled, optional section code (blank or `ALL` shares with everyone only), validation, success and error messages, preview of what is sent, no sharing of a second run |
 
 ### Full browser runs
 
@@ -62,7 +62,7 @@ In the gradual runs the rotation applied on the first eight rotated reaches was 
 
 The class-data API was also checked directly against the same local runtime: storing and replacing a session, an empty class, the 304 answer, invalid codes, malformed and oversized bodies, wrong methods, and the app's own pages at `/instructor` and `/class/<CODE>`. A database created from the earlier schema gained the new column automatically on first use.
 
-Each run opens the built site, checks that the welcome screen reveals nothing, completes the practice and every recorded trial, makes **one reach deliberately slowly** (checking that "Too slow" appears exactly after the reaches recorded as too slow), releases the mouse once mid-reach and resumes, answers the reflection questions, checks the results page (a single chart with the three phases labelled, one marker per analysed reach, a running average drawn in each phase, a card per phase saying what happened, what to look for and why, the catch trials named, the strategy note, a working tooltip, and none of the detailed analysis), downloads all three files, and compares the downloaded metrics with the directions the simulated participant actually aimed in, including the whole-path error of each straight reach. With `--class`, it then shares the session from the results page and checks it on the class view, which shows the path error and offers no other measure.
+Each run opens the built site, checks that the welcome screen reveals nothing, completes the practice and every recorded trial, makes **one reach deliberately slowly** (checking that "Too slow" appears exactly after the reaches recorded as too slow), releases the mouse once mid-reach and resumes, answers the reflection questions, checks the results page (a single chart with the three phases labelled, one marker per analysed reach, a running average drawn in each phase, a card per phase saying what happened, what to look for and why, the catch trials named, the strategy note, a working tooltip, and none of the detailed analysis), downloads all three files, and compares the downloaded metrics with the directions the simulated participant actually aimed in, including the whole-path error of each straight reach. With `--class`, it then shares the session from the results page and checks it on the section view (path error, no other measure offered) and on the everyone view.
 
 **What these runs establish.** In real Chrome and Edge: Pointer Lock, trusted input, the trial engine, recording, analysis, results page and downloads agree with one another; the condition is not shown before the reveal; the speed note follows the recorded movement time; sharing works end to end through Cloudflare's runtime and D1.
 

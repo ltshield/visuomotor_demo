@@ -72,12 +72,18 @@ From Cloudflare's limits page in November 2026: 500 builds per month, up to 20,0
 
 | Address | Method | What it does | File |
 |---|---|---|---|
-| `/api/submit` | POST | Stores one anonymous session summary. | `functions/api/submit.ts` |
-| `/api/class/<CODE>` | GET | Returns every summary stored for a class code. | `functions/api/class/[code].ts` |
+| `/api/submit` | POST | Stores one anonymous session summary, with a section code or none. | `functions/api/submit.ts` |
+| `/api/class/<CODE>` | GET | Returns every summary shared with a section code. | `functions/api/class/[code].ts` |
+| `/api/class/ALL` | GET | Returns every summary shared at all, whatever the section (the everyone view). | `functions/api/class/[code].ts` |
 
 The two files in `functions/` only pass requests on. The logic is in `src/server/classApi.ts`, and the database tables are defined in `db/schema.sql` (mirrored in `src/server/schema.ts`; a unit test checks the two match). The routes reach the database through a **binding** named `DB`.
 
-The professor picks a class code (for example `NEURO451`) on the instructor page and opens the class view (`/class/NEURO451`) on the projector. Students type the code on their results page and press **Share anonymously**. Nothing has to be registered in advance: a code exists as soon as the first student shares with it.
+There are two kinds of class view:
+
+- **Everyone** (`/class/ALL`, or just `/class`): every session shared from the site. A student gets there just by pressing **Share anonymously** on their results page; no code is needed.
+- **One section** (`/class/NEURO451`): the students who also typed that section code before pressing Share. The professor picks the code on the instructor page; nothing has to be registered in advance, and a code exists as soon as the first student shares with it. `ALL` is reserved and cannot be a section code.
+
+Each session is stored **once**, under its section code (or none). The everyone view reads all of them, so a student who gave a section code appears in both views and is never counted twice. Sending again replaces the earlier copy, so a student who mistyped the section code can resend to the right one.
 
 **Without a database** everything else works as usual. The share button answers "Class sharing has not been set up on this site: no database is connected.", and the class view shows the same message and stops refreshing. (Its **Refresh now** button asks again, for example after you have attached the database.)
 
@@ -131,7 +137,7 @@ WHERE s.classCode = 'NEURO451'
 ORDER BY s.presetId, s.id, t.trialIndex;
 ```
 
-Replace `NEURO451` with your code, in capitals. Paste the query into the database's **Console** tab in the dashboard, or run it from a terminal with `npx wrangler d1 execute visuomotor-class --remote --command "<the query on one line>"` (add `--json` to get the rows as JSON). The `session` column is the random id the browser made up; it only tells you which reaches came from the same session.
+Replace `NEURO451` with your code, in capitals. For everyone who has shared, replace the `WHERE` line with nothing (sessions shared without a section code have an empty `classCode`). Paste the query into the database's **Console** tab in the dashboard, or run it from a terminal with `npx wrangler d1 execute visuomotor-class --remote --command "<the query on one line>"` (add `--json` to get the rows as JSON). The `session` column is the random id the browser made up; it only tells you which reaches came from the same session.
 
 ### Deleting a class's data
 
@@ -141,7 +147,7 @@ Delete a class's data when you no longer need it. Class codes are stored in **up
 npx wrangler d1 execute visuomotor-class --remote --command "DELETE FROM trial_errors WHERE sessionId IN (SELECT id FROM sessions WHERE classCode = 'NEURO451'); DELETE FROM sessions WHERE classCode = 'NEURO451';"
 ```
 
-Replace `NEURO451` (twice) with your code. You can also paste the same SQL into the dashboard: open the database under **D1 SQL Database** and use its **Console** tab. To see which class codes the database holds:
+Replace `NEURO451` (twice) with your code. Deleting a section removes those sessions from the everyone view too. To clear everything, including shares made without a code, run `DELETE FROM trial_errors; DELETE FROM sessions;`. You can also paste the same SQL into the dashboard: open the database under **D1 SQL Database** and use its **Console** tab. To see which class codes the database holds:
 
 ```sql
 SELECT classCode, COUNT(*) AS sessions FROM sessions GROUP BY classCode;
@@ -182,10 +188,10 @@ These are set in `src/core/classWire.ts`.
 
 | Limit | Value |
 |---|---|
-| Class code | 1 to 20 letters and digits, no spaces or symbols. Case does not matter: `neuro451` and `NEURO451` are the same class (stored upper case). |
+| Section code | Optional. 1 to 20 letters and digits, no spaces or symbols. Case does not matter: `neuro451` and `NEURO451` are the same class (stored upper case). `ALL` is reserved for the everyone view. A share without a code is stored with an empty code and appears only in the everyone view. |
 | Reaches per submission | 10 to 100 (the Quick, Standard and Extended lengths have 16, 40 and 64) |
 | Size of one submission | 64 KB (a 64-reach submission is about 5 KB) |
-| Sessions per class code | 500. Further shares are refused with a message asking for a new code; the class view returns at most 500. |
+| Sessions per class code | 500. Further shares are refused with a message asking for a new code; the class view returns at most 500. Shares without a code have no storage limit, and the everyone view also returns at most 500 (a selection by random id, with a note on the page). |
 | The same session sent again | Replaces the earlier copy, so a double click does not count twice and a student who mistyped the code can resend to the right one. |
 
 Only a student's first run in a visit can be shared. A second run was made after seeing the debrief, so it is not comparable.
@@ -210,7 +216,7 @@ node e2e/full-session.mjs --link sudden --url http://127.0.0.1:8788/ --class TES
 
 ### Privacy
 
-- **Sharing is opt-in for each student.** Nothing is sent until the student types a class code and presses **Share anonymously**. The results page shows exactly what would be sent before they decide.
+- **Sharing is opt-in for each student.** Nothing is sent until the student presses **Share anonymously** (typing a section code first is optional). Every share is visible in the everyone view. The results page shows exactly what would be sent before they decide.
 - **What is sent.** For each reach: its position in the session, block, catch-trial flag, the rotation applied, the initial direction error (`err`), the path error (`pe`) and whether the reach had a usable value. For the session: the preset id, the rotation size, the length (Quick, Standard or Extended) and the answer to the question about consciously adjusting their aim. Also a random session id, used only so that a second press replaces the first copy, and the time of sending, which the server checks and discards (it records its own receive time instead).
 - **What is never sent:** names, accounts, movement traces, reach timings, free-text answers, or browser and device details. The tables in `db/schema.sql` have no column for anything else.
 - **What the class view gets back.** The same numbers, without session ids and without times. Sessions come back in an order unrelated to when they arrived, so nobody can tell which line belongs to whom. The server stores its own receive time (for the "has anything changed" check) but never returns it; the version tag it sends (ETag) is an opaque hash.

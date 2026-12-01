@@ -4,7 +4,8 @@
  * The app has three addresses besides the student activity itself:
  *
  *   /instructor        the instructor controls panel
- *   /class/<CODE>      the anonymous class view for one class code
+ *   /class/<CODE>      the anonymous class view for one section code
+ *   /class/ALL         the view of everyone who has shared (also just /class)
  *   /                  the activity (with optional ?c= / ?x= link codes)
  *
  * These are real paths, so a professor can type or project
@@ -20,6 +21,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { EVERYONE_CODE } from '../core/classWire';
 
 export type Route = { name: 'home' } | { name: 'instructor' } | { name: 'class'; code: string };
 
@@ -40,6 +42,8 @@ function segments(text: string): string[] {
 
 function match(parts: string[]): Route | null {
   if (parts.length === 1 && (parts[0] === 'instructor' || parts[0] === 'instructors')) return { name: 'instructor' };
+  // "/class" on its own is the everyone view, the same as "/class/ALL".
+  if (parts.length === 1 && parts[0] === 'class') return { name: 'class', code: EVERYONE_CODE };
   if (parts.length === 2 && parts[0] === 'class') {
     let code = parts[1];
     try {

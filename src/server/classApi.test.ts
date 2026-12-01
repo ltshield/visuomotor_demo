@@ -320,8 +320,16 @@ describe('POST /api/submit: validates the class code', () => {
 
   it('rejects anything else, and stores nothing', async () => {
     const before = db.rows<{ n: number }>('SELECT COUNT(*) AS n FROM sessions')[0].n;
-    for (const bad of ['', '   ', 'A'.repeat(21), 'NEURO 451', 'NEURO-451', 'neuro_451', 'café', "x'; DROP TABLE sessions;--", '../etc', 451, null, undefined, ['A'], {}]) {
+    for (const bad of ['A'.repeat(21), 'NEURO 451', 'NEURO-451', 'neuro_451', 'café', "x'; DROP TABLE sessions;--", '../etc', 451, false, ['A'], {}]) {
       await reject(bad);
+    }
+    expect(db.rows<{ n: number }>('SELECT COUNT(*) AS n FROM sessions')[0].n).toBe(before);
+  });
+
+  it('refuses ALL, the name of the everyone view, as a section code', async () => {
+    const before = db.rows<{ n: number }>('SELECT COUNT(*) AS n FROM sessions')[0].n;
+    for (const code of ['ALL', 'all', ' All ']) {
+      await expectError(await handleSubmit(post({ ...submission(), classCode: code }), { DB: db }), 400, 'reserved_class_code', 'classCode');
     }
     expect(db.rows<{ n: number }>('SELECT COUNT(*) AS n FROM sessions')[0].n).toBe(before);
   });
@@ -469,6 +477,59 @@ describe('GET /api/class/<code>', () => {
     expect((await readClass(db, 'BIO200')).count).toBe(1);
     expect((await readClass(db, 'NEURO45')).count).toBe(1);
     expect((await readClass(db, 'NEURO4510')).count).toBe(1);
+  });
+
+  it('a share without a section code is stored once and appears only in the everyone view', async () => {
+    const db = createTestD1();
+    const { classCode: _unused, ...noCode } = submission({}, 1);
+    expect((await submitOk(db, noCode as ClassSubmission)).classCode).toBe('');
+    expect((await submitOk(db, submission({ classCode: '   ' }, 2))).classCode).toBe('');
+    expect((await submitOk(db, submission({ classCode: null as unknown as string }, 3))).classCode).toBe('');
+    expect(db.rows('SELECT DISTINCT classCode FROM sessions')).toEqual([{ classCode: '' }]);
+    const all = await readClass(db, 'ALL');
+    expect(all.classCode).toBe('ALL');
+    expect(all.count).toBe(3);
+    expect((await readClass(db, 'NEURO451')).count).toBe(0);
+  });
+
+  it('the everyone view holds every section and the unsectioned, each session once', async () => {
+    const db = createTestD1();
+    await submitOk(db, submission({ classCode: 'SEC1' }, 1));
+    await submitOk(db, submission({ classCode: 'SEC1', presetId: 'rotation-gradual-45-v4' }, 2));
+    await submitOk(db, submission({ classCode: 'SEC2' }, 3));
+    await submitOk(db, submission({ classCode: '' }, 4));
+    const all = await readClass(db, 'all');
+    expect(all.count).toBe(4);
+    for (const s of all.sessions) expect(s.trials.map((t) => t.i)).toEqual(Array.from({ length: 40 }, (_, i) => i));
+    expect((await readClass(db, 'SEC1')).count).toBe(2);
+    expect((await readClass(db, 'SEC2')).count).toBe(1);
+    // Moving a session to another section does not change the everyone view's count.
+    await submitOk(db, submission({ classCode: 'SEC2' }, 1));
+    expect((await readClass(db, 'ALL')).count).toBe(4);
+    expect((await readClass(db, 'SEC1')).count).toBe(1);
+  });
+
+  it('the everyone view returns at most the session limit, with only those sessions’ reaches', async () => {
+    const db = createTestD1();
+    await submitOk(db, submission({ classCode: '' }, 1));
+    const insert = db.sqlite.prepare(
+      "INSERT INTO sessions (id, classCode, presetId, rotationDeg, trialTier, submittedAt) VALUES (?, ?, 'p', 45, 'standard', 't')",
+    );
+    // More than a section may hold, spread over many sections and none; unsectioned shares have no storage limit.
+    for (let i = 0; i < MAX_SESSIONS_PER_CLASS + 5; i++) insert.run(`filler-${String(i).padStart(4, '0')}`, i % 3 === 0 ? '' : `S${i % 7}`);
+    const all = await readClass(db, 'ALL');
+    expect(all.count).toBe(MAX_SESSIONS_PER_CLASS);
+    expect(all.truncated).toBe(true);
+    await submitOk(db, submission({ classCode: '' }, 2)); // still accepted
+  });
+
+  it('the everyone view’s version changes when any section receives a share', async () => {
+    const db = createTestD1();
+    await submitOk(db, submission({ classCode: 'SEC1' }, 1));
+    const etag = (await handleClassGet(get('ALL'), { DB: db }, 'ALL')).headers.get('etag')!;
+    expect((await handleClassGet(get('ALL', { 'if-none-match': etag }), { DB: db }, 'ALL')).status).toBe(304);
+    await submitOk(db, submission({ classCode: 'SEC2' }, 2));
+    expect((await handleClassGet(get('ALL', { 'if-none-match': etag }), { DB: db }, 'ALL')).status).toBe(200);
   });
 
   it('returns each session exactly as it was submitted', async () => {

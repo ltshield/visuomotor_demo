@@ -34,8 +34,13 @@ describe('parseRoute', () => {
     expect(parseRoute('/class/%E0%A4%A', '')).toEqual({ name: 'class', code: '%E0%A4%A' });
   });
 
+  it('reads /class on its own (and #/class) as the everyone view', () => {
+    expect(parseRoute('/class', '')).toEqual({ name: 'class', code: 'ALL' });
+    expect(parseRoute('/class/', '')).toEqual({ name: 'class', code: 'ALL' });
+    expect(parseRoute('/', '#/class')).toEqual({ name: 'class', code: 'ALL' });
+  });
+
   it('does not mistake other paths for a page', () => {
-    expect(parseRoute('/class', '')).toEqual({ name: 'home' });
     expect(parseRoute('/class/a/b', '')).toEqual({ name: 'home' });
     expect(parseRoute('/instructor/extra', '')).toEqual({ name: 'home' });
     expect(parseRoute('/somewhere-else', '')).toEqual({ name: 'home' });

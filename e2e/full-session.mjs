@@ -528,7 +528,7 @@ try {
 
   // ---- 6b. Share with the class (opt-in) ------------------------------------
   console.log('\nClass sharing');
-  const shareField = page.getByLabel(/Class code/);
+  const shareField = page.getByLabel(/Section code/);
   check('the share section is there, empty, and nothing has been sent', (await shareField.inputValue()) === '' && (await page.locator('main').innerText()).includes('Nothing has been sent anywhere.'));
   const classCode = option('class', null);
   if (classCode) {
@@ -536,8 +536,8 @@ try {
     await shareField.fill(classCode.toLowerCase());
     await page.getByRole('button', { name: 'Share anonymously' }).click();
     const shared = await page.getByTestId('share-success').innerText({ timeout: 10000 }).catch(() => '');
-    check('sharing reports success in the agreed words', shared.includes('Your data has been added to the class view.'), shared);
-    check('the page now says what has left the browser', (await page.locator('main').innerText()).includes(`the anonymous summary you chose to share with class ${classCode.toUpperCase()}`));
+    check('sharing reports success in the agreed words', shared.includes(`Your data has been added to the class view of everyone and to section ${classCode.toUpperCase()}.`), shared);
+    check('the page now says what has left the browser', (await page.locator('main').innerText()).includes(`the anonymous summary you chose to share with the class (section ${classCode.toUpperCase()})`));
     await page.getByTestId('share-with-class').screenshot({ path: path.join(outDir, '09-shared.png') });
 
     const classTab = await context.newPage();
@@ -555,6 +555,15 @@ try {
     check('the class view shows the path error', /^Path error on every trial/.test(await classTab.getByTestId('class-chart-title').innerText()));
     check('the class view offers no other measure', (await classTab.getByRole('button', { name: 'Initial direction' }).count()) === 0);
     await classTab.screenshot({ path: path.join(outDir, '09b-class-view.png'), fullPage: true });
+
+    // The same share also appears in the everyone view (stored once, read by both).
+    await classTab.goto(`${server.url}class/ALL`);
+    await classTab.getByTestId('class-updated').filter({ hasText: /^Last updated/ }).waitFor({ timeout: 10000 });
+    check('the everyone view is titled Everyone', (await classTab.getByTestId('class-code').innerText()) === 'Everyone');
+    const everyoneTotal = Number(await classTab.getByTestId('class-total').innerText());
+    const sectionTotal = Number((await (await context.request.get(`${server.url}api/class/${classCode}`)).json()).count);
+    check('the everyone view also counts the shared session', everyoneTotal >= sectionTotal && everyoneTotal >= 1, `everyone ${everyoneTotal}, section ${sectionTotal}`);
+    await classTab.screenshot({ path: path.join(outDir, '09c-everyone-view.png'), fullPage: true });
     await classTab.close();
   }
 

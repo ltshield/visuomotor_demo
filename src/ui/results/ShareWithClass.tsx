@@ -2,9 +2,13 @@
  * ShareWithClass.tsx — the opt-in section at the bottom of the results page
  * that adds an anonymous summary of this session to a class view.
  *
+ * WHERE IT GOES. Every share appears in the everyone view (`/class/ALL`). A
+ * student who also types a section code appears in that section's view too.
+ * The session is stored once either way, so it is never counted twice.
+ *
  * RULES
- *   - Explicit opt-in. Nothing is sent until the student types a class code
- *     and presses the button. The code is never pre-filled, not even from the
+ *   - Explicit opt-in. Nothing is sent until the student presses the button.
+ *     The section code is optional and never pre-filled, not even from the
  *     address, and nothing is ever sent automatically.
  *   - Only the compact summary leaves the browser (see core/classShare.ts);
  *     the full session, with its mouse traces, stays local. The section shows
@@ -17,7 +21,7 @@
 
 import { useMemo, useState, type FormEvent } from 'react';
 import { buildClassSubmission } from '../../core/classShare';
-import { CLASS_CODE_MAX, normalizeClassCode } from '../../core/classWire';
+import { CLASS_CODE_MAX, EVERYONE_CODE, NO_SECTION, normalizeClassCode } from '../../core/classWire';
 import type { SessionRecord } from '../../core/record';
 import { submitToClass, type FetchLike } from '../classClient';
 
@@ -42,15 +46,19 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
   const share = async (e: FormEvent) => {
     e.preventDefault();
     if (status.kind === 'sending') return;
-    if (normalizeClassCode(code) === null) {
+    const typed = code.trim();
+    const section = typed === '' ? NO_SECTION : normalizeClassCode(typed);
+    if (section === null) {
       setStatus({
         kind: 'error',
-        message: `A class code is letters and numbers only, up to ${CLASS_CODE_MAX} characters, with no spaces. Check the code your professor gave you.`,
+        message: `A section code is letters and numbers only, up to ${CLASS_CODE_MAX} characters, with no spaces. Check the code your professor gave you, or leave it blank.`,
       });
       return;
     }
     setStatus({ kind: 'sending' });
-    const result = await submitToClass(buildClassSubmission(session, code, new Date()), fetchImpl);
+    // "ALL" names the everyone view, which every share reaches anyway: send it as no section.
+    const sent = section === EVERYONE_CODE ? NO_SECTION : typed;
+    const result = await submitToClass(buildClassSubmission(session, sent, new Date()), fetchImpl);
     if (result.ok) {
       setStatus({ kind: 'done', classCode: result.classCode });
       onShared?.(result.classCode);
@@ -70,14 +78,15 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
       ) : (
         <>
           <p className="small muted">
-            Optional. This adds an <strong>anonymous</strong> summary to a class view your professor can show: two
-            numbers per reach (the direction your hand set off in, and how far the cursor’s path strayed from the
-            straight line), which version you did, and your answer to the question about adjusting your aim. No name, no movement traces and nothing about this computer is sent, and nobody
-            can tell which line is yours.
+            Optional. This adds an <strong>anonymous</strong> summary to the class view of everyone who has shared, and,
+            if you enter a section code, to your section’s view as well: two numbers per reach (the direction your hand
+            set off in, and how far the cursor’s path strayed from the straight line), which version you did, and your
+            answer to the question about adjusting your aim. No name, no movement traces and nothing about this computer
+            is sent, and nobody can tell which line is yours.
           </p>
           <form className="share-form" onSubmit={share}>
             <label className="field-label" htmlFor="class-code">
-              Class code (ask your professor)
+              Section code (optional: ask your professor, or leave blank)
             </label>
             <div className="share-row">
               <input
@@ -94,7 +103,7 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
                 spellCheck={false}
                 aria-describedby="share-status"
               />
-              <button type="submit" className="button" disabled={status.kind === 'sending' || code.trim() === ''}>
+              <button type="submit" className="button" disabled={status.kind === 'sending'}>
                 {status.kind === 'sending' ? 'Sharing…' : 'Share anonymously'}
               </button>
             </div>
@@ -102,7 +111,13 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
           <div id="share-status" aria-live="polite">
             {status.kind === 'done' && (
               <p className="share-success" role="status" data-testid="share-success">
-                Your data has been added to the class view. <span className="muted">(Class {status.classCode}.)</span>
+                {status.classCode === NO_SECTION ? (
+                  'Your data has been added to the class view of everyone.'
+                ) : (
+                  <>
+                    Your data has been added to the class view of everyone and to section {status.classCode}.
+                  </>
+                )}
               </p>
             )}
             {status.kind === 'error' && (
@@ -121,7 +136,7 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
               you twice, and it is never shown to anyone.
             </p>
             <pre className="share-json" data-testid="share-preview">
-              {JSON.stringify({ ...preview, classCode: '(the code you enter)', submittedAt: '(the time you press Share)' }, null, 1)}
+              {JSON.stringify({ ...preview, classCode: '(the section code you enter, or nothing)', submittedAt: '(the time you press Share)' }, null, 1)}
             </pre>
           </details>
         </>

@@ -2,8 +2,13 @@
  * classApi.ts — the anonymous class-data API. Raw storage and retrieval only;
  * no analysis happens on the server.
  *
- *   POST /api/submit          store one anonymous session summary
- *   GET  /api/class/<code>    return every summary stored for a class code
+ *   POST /api/submit          store one anonymous session summary, with a section code or none
+ *   GET  /api/class/<code>    return every summary stored for a section code
+ *   GET  /api/class/ALL       return every summary shared, whatever its section (the everyone view)
+ *
+ * Each session is stored ONCE, under its section code ('' for none). The
+ * everyone view reads them all, so a student who gave a section code appears
+ * in both views without being stored or counted twice.
  *
  * The two files under `functions/api/` are thin wrappers that route a request
  * to the handlers here. The logic lives in `src/` so it can be unit-tested
@@ -27,8 +32,10 @@
  */
 
 import {
+  EVERYONE_CODE,
   MAX_BODY_BYTES,
   MAX_SESSIONS_PER_CLASS,
+  NO_SECTION,
   normalizeClassCode,
   parseSubmission,
   type ApiError,
@@ -173,13 +180,16 @@ export async function handleSubmit(request: Request, env: Env, now: () => Date =
   try {
     await ensureSchema(db);
 
-    // A class code holds a bounded number of sessions (a re-send of this one does not count).
-    const others = await db
-      .prepare('SELECT COUNT(*) AS n FROM sessions WHERE classCode = ? AND id <> ?')
-      .bind(s.classCode, s.sessionId)
-      .first<{ n: number }>();
-    if (others && Number(others.n) >= MAX_SESSIONS_PER_CLASS) {
-      return error(409, 'class_full', `This class code already holds ${MAX_SESSIONS_PER_CLASS} sessions, the most it can. Ask your professor for a new code.`);
+    // A section code holds a bounded number of sessions (a re-send of this one does not count).
+    // Sessions without a section are only in the everyone view, which has no such limit on storage.
+    if (s.classCode !== NO_SECTION) {
+      const others = await db
+        .prepare('SELECT COUNT(*) AS n FROM sessions WHERE classCode = ? AND id <> ?')
+        .bind(s.classCode, s.sessionId)
+        .first<{ n: number }>();
+      if (others && Number(others.n) >= MAX_SESSIONS_PER_CLASS) {
+        return error(409, 'class_full', `This class code already holds ${MAX_SESSIONS_PER_CLASS} sessions, the most it can. Ask your professor for a new code.`);
+      }
     }
 
     // The reaches travel as ONE JSON parameter and are unpacked by SQLite
@@ -272,13 +282,19 @@ export async function handleClassGet(request: Request, env: Env, rawCode: string
     return error(400, 'invalid_class_code', 'A class code is 1 to 20 letters and digits, with no spaces or symbols.', 'classCode');
   }
 
+  // The everyone view reads every session; a section view only its own.
+  // (`where` is one of two fixed strings, never built from the request.)
+  const everyone = classCode === EVERYONE_CODE;
+  const where = everyone ? '1 = 1' : 'classCode = ?';
+  const params = everyone ? [] : [classCode];
+
   try {
     await ensureSchema(db);
 
     // Cheap question first: has anything changed since the caller last asked?
     const state = await db
-      .prepare('SELECT COUNT(*) AS n, MAX(submittedAt) AS latest FROM sessions WHERE classCode = ?')
-      .bind(classCode)
+      .prepare(`SELECT COUNT(*) AS n, MAX(submittedAt) AS latest FROM sessions WHERE ${where}`)
+      .bind(...params)
       .first<{ n: number; latest: string | null }>();
     const total = Number(state?.n ?? 0);
     const etag = await versionTag(classCode, total, state?.latest ?? null);
@@ -288,17 +304,18 @@ export async function handleClassGet(request: Request, env: Env, rawCode: string
 
     // Ordered by the random id, not by arrival, so the order says nothing about who shared when.
     const sessionRows = await db
-      .prepare('SELECT id, presetId, rotationDeg, trialTier, consciousAdjustment FROM sessions WHERE classCode = ? ORDER BY id LIMIT ?')
-      .bind(classCode, MAX_SESSIONS_PER_CLASS)
+      .prepare(`SELECT id, presetId, rotationDeg, trialTier, consciousAdjustment FROM sessions WHERE ${where} ORDER BY id LIMIT ?`)
+      .bind(...params, MAX_SESSIONS_PER_CLASS)
       .all<SessionRow>();
+    // Only the reaches of the sessions returned (the same sessions as above, by the same order and limit).
     const trialRows = await db
       .prepare(
-        `SELECT t.sessionId, t.trialIndex, t.phase, t.isCatch, t.rotationApplied, t.initialDirErrorDeg, t.valid, t.pathErrorPct
-         FROM trial_errors t JOIN sessions s ON s.id = t.sessionId
-         WHERE s.classCode = ?
-         ORDER BY t.sessionId, t.trialIndex`,
+        `SELECT sessionId, trialIndex, phase, isCatch, rotationApplied, initialDirErrorDeg, valid, pathErrorPct
+         FROM trial_errors
+         WHERE sessionId IN (SELECT id FROM sessions WHERE ${where} ORDER BY id LIMIT ?)
+         ORDER BY sessionId, trialIndex`,
       )
-      .bind(classCode)
+      .bind(...params, MAX_SESSIONS_PER_CLASS)
       .all<TrialRow>();
 
     // Group the reaches under their session. The session id is used for the

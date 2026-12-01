@@ -26,8 +26,17 @@ export const MIN_TRIALS = 10;
 export const MAX_TRIALS = 100;
 /** Largest request body the server will read (a 64-reach submission is about 5 KB). */
 export const MAX_BODY_BYTES = 64 * 1024;
-/** Most sessions one class code will hold or return. */
+/** Most sessions one class code will hold or return (the everyone view returns at most this many too). */
 export const MAX_SESSIONS_PER_CLASS = 500;
+/**
+ * The reserved code of the EVERYONE view (`/class/ALL`): every shared session,
+ * whatever section code it was shared with, including none. It cannot be used
+ * as a section code. A session is stored once; the everyone view just reads
+ * all of them, so nobody is counted twice.
+ */
+export const EVERYONE_CODE = 'ALL';
+/** How a session shared without a section code is stored (it appears only in the everyone view). */
+export const NO_SECTION = '';
 
 export type WirePhase = 'baseline' | 'adaptation' | 'aftereffect';
 export type WireTier = 'quick' | 'standard' | 'extended';
@@ -61,6 +70,7 @@ export interface WireTrial {
 export interface ClassSubmission {
   /** The session's random id. It only makes a repeat submission replace the first; it is never sent back out. */
   sessionId: string;
+  /** The section code, or '' (NO_SECTION) to share with the everyone view only. */
   classCode: string;
   presetId: string;
   /** Full size of the rotation in the protocol, whole degrees. */
@@ -128,9 +138,18 @@ export function parseSubmission(body: unknown): ParseResult {
   }
   const b = body as Record<string, unknown>;
 
-  const classCode = normalizeClassCode(b.classCode);
+  // The section code is optional: missing, null or blank shares with the everyone view only.
+  const blank = b.classCode === undefined || b.classCode === null || (typeof b.classCode === 'string' && b.classCode.trim() === '');
+  const classCode = blank ? NO_SECTION : normalizeClassCode(b.classCode);
   if (classCode === null) {
     return fail('classCode', `A class code is 1 to ${CLASS_CODE_MAX} letters and digits, with no spaces or symbols.`, 'invalid_class_code');
+  }
+  if (classCode === EVERYONE_CODE) {
+    return fail(
+      'classCode',
+      `${EVERYONE_CODE} is the name of the view of everyone, not a section code. Leave the code blank to share with everyone only.`,
+      'reserved_class_code',
+    );
   }
 
   // A random id: hex digits and hyphens (a UUID, or the app's fallback format).

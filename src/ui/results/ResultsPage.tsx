@@ -85,7 +85,7 @@ export function ResultsPage({ session, otherVersionLabel, onTryOther, detailed =
   const [kind, setKind] = useState<PathKind>('hand');
   const [selectedTrial, setSelectedTrial] = useState(1);
   const [downloaded, setDownloaded] = useState(false);
-  /** The class code this session was shared with, once the participant has chosen to share. */
+  /** The section code this session was shared with ('' for everyone only), once the participant has chosen to share. */
   const [sharedWith, setSharedWith] = useState<string | null>(null);
   const inspectorRef = useRef<HTMLElement>(null);
 
@@ -304,7 +304,7 @@ export function ResultsPage({ session, otherVersionLabel, onTryOther, detailed =
           Your results exist only in this browser tab and disappear when it is closed or reloaded.{' '}
           {sharedWith === null
             ? 'Nothing has been sent anywhere.'
-            : `The only thing that has left this browser is the anonymous summary you chose to share with class ${sharedWith}.`}{' '}
+            : `The only thing that has left this browser is the anonymous summary you chose to share with the class${sharedWith ? ` (section ${sharedWith})` : ''}.`}{' '}
           Download the files, or take screenshots, if you want to keep them.
         </p>
         <div className="button-row">

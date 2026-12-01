@@ -165,8 +165,8 @@ describe('live duration estimate', () => {
 describe('shareable links', () => {
   it('shows the three canonical links, each with a copy button', () => {
     openPanel();
-    expect(linkTitles()).toEqual(['Random assignment link', 'Sudden 45° link', 'Gradual 0°→45° link']);
-    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(3);
+    expect(linkTitles()).toEqual(['Random assignment link', 'Sudden 45° link', 'Gradual 0°→45° link', 'Everyone view']);
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(4);
     expect(screen.queryByRole('button', { name: 'Copy custom link' })).toBeNull();
   });
 
@@ -174,7 +174,7 @@ describe('shareable links', () => {
     openPanel();
     choose('30°');
     choose('Visible cursor');
-    expect(linkTitles()).toEqual(['Random assignment link', 'Sudden 45° link', 'Gradual 0°→45° link', 'Custom link']);
+    expect(linkTitles()).toEqual(['Random assignment link', 'Sudden 45° link', 'Gradual 0°→45° link', 'Custom link', 'Everyone view']);
     expect(screen.getAllByRole('button', { name: 'Copy custom link' })).toHaveLength(1);
 
     const url = new URL(linkValue('Custom link'));
@@ -202,7 +202,7 @@ describe('shareable links', () => {
   it('offers the Quick Demo link when the Quick Demo is selected', () => {
     openPanel();
     fireEvent.change(presetSelect(), { target: { value: 'quick-demo' } });
-    expect(linkTitles()).toEqual(['Random assignment link', 'Sudden 45° link', 'Gradual 0°→45° link', 'Quick Demo link']);
+    expect(linkTitles()).toEqual(['Random assignment link', 'Sudden 45° link', 'Gradual 0°→45° link', 'Quick Demo link', 'Everyone view']);
     expect(linkValue('Quick Demo link')).toBe(`${base}?c=demo`);
   });
 
@@ -252,11 +252,24 @@ describe('reference details', () => {
 describe('class view set-up', () => {
   const classField = () => screen.getByLabelText('Class code') as HTMLInputElement;
 
-  it('asks for a code and offers nothing to open until there is one', () => {
+  it('always offers the everyone view, which needs no code', () => {
+    openPanel();
+    expect(linkValue('Everyone view')).toBe(`${window.location.origin}/class/ALL`);
+    expect((screen.getByTestId('open-everyone-view') as HTMLAnchorElement).getAttribute('href')).toBe('/class/ALL');
+  });
+
+  it('asks for a section code and offers no section view until there is one', () => {
     openPanel();
     expect(classField().value).toBe('');
     expect(screen.queryByTestId('open-class-view')).toBeNull();
     expect(linkTitles()).not.toContain('Class view');
+  });
+
+  it('explains that ALL is the everyone view, not a section', () => {
+    openPanel();
+    fireEvent.change(classField(), { target: { value: 'all' } });
+    expect(document.body.textContent).toContain('ALL is the everyone view (above), not a section');
+    expect(screen.getByTestId('open-class-view').textContent).toBe('Open the everyone view');
   });
 
   it('turns a typed code into the class view address, in capitals', () => {
