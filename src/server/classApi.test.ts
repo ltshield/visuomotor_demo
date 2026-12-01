@@ -35,6 +35,8 @@ function submission(overrides: Partial<ClassSubmission> = {}, seed = 1): ClassSu
       // The path error of reach 5 is left out, as an older client would.
       pe: i === 5 ? null : Math.round((phase === 'adaptation' ? 20 - i / 4 : -8 - seed) * 100) / 100,
       valid: true,
+      // Reach 9 was flagged "Too slow"; the rest were not.
+      slow: i === 9,
     };
   });
   return {
@@ -45,6 +47,7 @@ function submission(overrides: Partial<ClassSubmission> = {}, seed = 1): ClassSu
     trialTier: 'standard',
     submittedAt: '2026-11-17T18:00:00.000Z',
     consciousAdjustment: 'somewhat',
+    device: 'mouse',
     trials,
     ...overrides,
   };
@@ -114,6 +117,7 @@ describe('schema', () => {
       ['trialTier', 'TEXT', 1, 0],
       ['submittedAt', 'TEXT', 1, 0],
       ['consciousAdjustment', 'TEXT', 0, 0],
+      ['device', 'TEXT', 0, 0],
     ]);
     expect(columns('trial_errors').map((c) => [c.name, c.type, c.notnull, c.pk])).toEqual([
       ['sessionId', 'TEXT', 1, 1],
@@ -124,6 +128,7 @@ describe('schema', () => {
       ['initialDirErrorDeg', 'REAL', 0, 0],
       ['valid', 'INTEGER', 1, 0],
       ['pathErrorPct', 'REAL', 0, 0],
+      ['tooSlow', 'INTEGER', 0, 0],
     ]);
     expect(db.rows<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_sessions_class'")).toHaveLength(1);
   });
@@ -154,11 +159,12 @@ describe('schema', () => {
     db.sqlite.exec(`INSERT INTO trial_errors VALUES ('old-session-0000000000', 0, 'baseline', 0, 0, 1.5, 1)`);
 
     await submitOk(db, submission());
-    expect(db.rows<{ name: string }>('PRAGMA table_info(trial_errors)').map((c) => c.name)).toContain('pathErrorPct');
+    expect(db.rows<{ name: string }>('PRAGMA table_info(trial_errors)').map((c) => c.name)).toEqual(expect.arrayContaining(['pathErrorPct', 'tooSlow']));
+    expect(db.rows<{ name: string }>('PRAGMA table_info(sessions)').map((c) => c.name)).toContain('device');
     const data = await readClass(db, 'NEURO451');
     expect(data.count).toBe(2);
     const old = data.sessions.find((s) => s.trials.length === 1)!;
-    expect(old.trials[0]).toEqual({ i: 0, phase: 'baseline', catch: false, rot: 0, err: 1.5, pe: null, valid: true });
+    expect(old.trials[0]).toEqual({ i: 0, phase: 'baseline', catch: false, rot: 0, err: 1.5, pe: null, valid: true, slow: null });
   });
 });
 
@@ -177,6 +183,7 @@ describe('POST /api/submit: stores correctly', () => {
         trialTier: 'standard',
         submittedAt: '2026-11-17T18:00:01.000Z', // the server's clock, not the browser's
         consciousAdjustment: 'somewhat',
+        device: 'mouse',
       },
     ]);
 
@@ -191,7 +198,9 @@ describe('POST /api/submit: stores correctly', () => {
       initialDirErrorDeg: 2,
       valid: 1,
       pathErrorPct: -9,
+      tooSlow: 0,
     });
+    expect(trials[9].tooSlow).toBe(1);
     expect(trials[5]).toMatchObject({ trialIndex: 5, pathErrorPct: null });
     expect(trials[20]).toMatchObject({ pathErrorPct: 15 });
     expect(trials[19]).toMatchObject({ trialIndex: 19, phase: 'adaptation', isCatch: 1, rotationApplied: 0, valid: 1 });
@@ -324,6 +333,27 @@ describe('POST /api/submit: validates the class code', () => {
       await reject(bad);
     }
     expect(db.rows<{ n: number }>('SELECT COUNT(*) AS n FROM sessions')[0].n).toBe(before);
+  });
+
+  it('stores the device answer and “Too slow” flags when given, and NULL when an older client leaves them out', async () => {
+    await submitOk(db, submission({ classCode: 'FLAGS', device: 'trackpad' }, 40));
+    const { device: _d, ...noDevice } = submission({ classCode: 'FLAGS' }, 41);
+    await submitOk(db, { ...noDevice, trials: noDevice.trials.map(({ slow: _s, ...t }) => t) } as ClassSubmission);
+    expect(db.rows("SELECT id, device FROM sessions WHERE classCode = 'FLAGS' ORDER BY id").map((r) => (r as { device: unknown }).device)).toEqual(['trackpad', null]);
+    const slowCounts = db.rows<{ sessionId: string; slow: number | null; unjudged: number }>(
+      "SELECT sessionId, SUM(tooSlow) AS slow, SUM(tooSlow IS NULL) AS unjudged FROM trial_errors WHERE sessionId IN (SELECT id FROM sessions WHERE classCode = 'FLAGS') GROUP BY sessionId ORDER BY sessionId",
+    );
+    expect(slowCounts.map((r) => [r.slow, r.unjudged])).toEqual([
+      [1, 0],
+      [null, 40],
+    ]);
+  });
+
+  it('rejects a device or “Too slow” flag of the wrong kind', async () => {
+    await expectError(await handleSubmit(post({ ...submission({}, 50), device: 'phone' }), { DB: db }), 400, 'invalid_field', 'device');
+    const bad = submission({}, 51);
+    bad.trials[4] = { ...bad.trials[4], slow: 'yes' as unknown as boolean };
+    await expectError(await handleSubmit(post(bad), { DB: db }), 400, 'invalid_field', 'trials[4].slow');
   });
 
   it('refuses ALL, the name of the everyone view, as a section code', async () => {
@@ -555,10 +585,12 @@ describe('GET /api/class/<code>', () => {
     const text = await res.clone().text();
     expect(text).not.toContain('00000000-0000-4000-8000');
     expect(text).not.toMatch(/sessionId|submittedAt|2026-11-17/);
+    // The device answer is stored for cleaning the data, but the class view never gets it.
+    expect(text).not.toMatch(/device|mouse/);
     const body = (await res.json()) as ClassResponse;
     for (const s of body.sessions) {
       expect(Object.keys(s).sort()).toEqual(['consciousAdjustment', 'presetId', 'rotationDeg', 'trialTier', 'trials']);
-      for (const t of s.trials) expect(Object.keys(t).sort()).toEqual(['catch', 'err', 'i', 'pe', 'phase', 'rot', 'valid']);
+      for (const t of s.trials) expect(Object.keys(t).sort()).toEqual(['catch', 'err', 'i', 'pe', 'phase', 'rot', 'slow', 'valid']);
     }
   });
 
@@ -632,7 +664,7 @@ describe('end to end: a real session, shared and read back', () => {
     );
     // The session id here is the scripted fixture's, which is not hex; use a real-looking one.
     const body = { ...sent, sessionId: '3f2b8c1e-7a44-4d0e-9b61-0c5a2e9d7f10' };
-    expect(JSON.stringify(body).length).toBeLessThan(4000); // compact: no trajectories
+    expect(JSON.stringify(body).length).toBeLessThan(5000); // compact: no trajectories
 
     const db = createTestD1();
     await submitOk(db, body);
@@ -646,7 +678,9 @@ describe('end to end: a real session, shared and read back', () => {
     expect(received.trials[19]).toMatchObject({ catch: true, rot: 0 });
     expect(received.trials[19].err).toBeCloseTo(-35, 2);
     expect(received.trials[32].err).toBeCloseTo(-18, 2);
-    // The free-text answer and the device never left the browser.
-    expect(JSON.stringify(db.rows('SELECT * FROM sessions'))).not.toMatch(/sideways|mouse/);
+    // The free-text answer never left the browser; the device answer is stored (for cleaning) but not returned.
+    expect(JSON.stringify(db.rows('SELECT * FROM sessions'))).not.toMatch(/sideways/);
+    expect(db.rows('SELECT device FROM sessions')).toEqual([{ device: 'mouse' }]);
+    expect(JSON.stringify(received)).not.toMatch(/mouse/);
   });
 });

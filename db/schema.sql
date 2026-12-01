@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   rotationDeg INTEGER NOT NULL, -- full size of the rotation in the protocol
   trialTier TEXT NOT NULL,      -- 'quick' | 'standard' | 'extended'
   submittedAt TEXT NOT NULL,    -- ISO timestamp set by the server on receipt
-  consciousAdjustment TEXT      -- reflection answer: 'yes' | 'somewhat' | 'no' | 'unsure', or NULL
+  consciousAdjustment TEXT,     -- reflection answer: 'yes' | 'somewhat' | 'no' | 'unsure', or NULL
+  device TEXT                   -- the student's own answer: 'mouse' | 'trackpad' | 'other', or NULL (for cleaning data)
 );
 
 CREATE TABLE IF NOT EXISTS trial_errors (
@@ -33,6 +34,7 @@ CREATE TABLE IF NOT EXISTS trial_errors (
   valid INTEGER NOT NULL,       -- 0 or 1
   pathErrorPct REAL,            -- whole-path error of the path the student saw (the cursor's; the hand's on
                                 -- hidden-cursor reaches, where there was no rotation), % of the target distance; NULL if none
+  tooSlow INTEGER,              -- 1 if the student was shown "Too slow" after this reach, 0 if not, NULL if not judged
   PRIMARY KEY (sessionId, trialIndex)
 );
 

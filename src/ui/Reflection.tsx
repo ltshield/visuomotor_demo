@@ -3,8 +3,9 @@
  * reveal, so answers are not coloured by knowing what happened. Skippable.
  * Answers stay in the browser and are saved inside the session data file.
  * One exception, by the participant's own later choice: if they share an
- * anonymous summary with their class, the strategy answer goes with it. The
- * free-text answer and the device answer are never sent anywhere.
+ * anonymous summary with their class, the strategy answer and the device
+ * answer go with it (the device answer only so the data can be cleaned; the
+ * class view never shows it). The free-text answer is never sent anywhere.
  *
  * The strategy-awareness question replaces schema 1's "Did you deliberately
  * change how you aimed?": it asks the same thing with a graded answer.
@@ -51,7 +52,7 @@ export function Reflection({ onDone }: ReflectionProps) {
       <p className="lede">
         Three quick, optional questions. Answer from memory, before anything is explained. Your answers stay on this
         device and are saved with your own data file. (If you later choose to share an anonymous summary with your
-        class, only your answer to the second question is included.)
+        class, only your answers to the second and third questions are included, never what you write in the first.)
       </p>
 
       <form className="card" onSubmit={submit}>

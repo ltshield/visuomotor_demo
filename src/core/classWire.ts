@@ -6,10 +6,13 @@
  * Functions) pulls it in, and it must not drag the rest of the app with it.
  *
  * WHAT IS SENT. A compact summary only: for each reach, its position, block,
- * catch flag, the rotation applied, and two numbers, the initial hand
- * direction error and the whole-path error of what the student saw. No
- * movement samples, no timings, no free-text answers, no browser or device
- * details. Nothing in it identifies a person or a computer.
+ * catch flag, the rotation applied, two numbers (the initial hand direction
+ * error and the whole-path error of what the student saw) and whether it was
+ * flagged "Too slow"; for the session, the version, the answer to the
+ * strategy question and the student's own answer to the device question
+ * (mouse / trackpad / other). The last two flags are there so the data can be
+ * cleaned later. No movement samples, no timings, no free-text answers, no
+ * browser or computer details. Nothing in it identifies a person or a computer.
  *
  * The server never trusts a submission: `parseSubmission` checks every field,
  * rejects anything out of range, and copies only the fields named here.
@@ -41,10 +44,13 @@ export const NO_SECTION = '';
 export type WirePhase = 'baseline' | 'adaptation' | 'aftereffect';
 export type WireTier = 'quick' | 'standard' | 'extended';
 export type WireAdjustment = 'yes' | 'somewhat' | 'no' | 'unsure';
+/** The student's own answer to "What did you use to move the dot?". */
+export type WireDevice = 'mouse' | 'trackpad' | 'other';
 
 export const WIRE_PHASES: readonly WirePhase[] = ['baseline', 'adaptation', 'aftereffect'];
 export const WIRE_TIERS: readonly WireTier[] = ['quick', 'standard', 'extended'];
 export const WIRE_ADJUSTMENTS: readonly WireAdjustment[] = ['yes', 'somewhat', 'no', 'unsure'];
+export const WIRE_DEVICES: readonly WireDevice[] = ['mouse', 'trackpad', 'other'];
 
 /** One reach. Short keys keep the payload small. */
 export interface WireTrial {
@@ -64,6 +70,14 @@ export interface WireTrial {
    */
   pe: number | null;
   valid: boolean;
+  /**
+   * True when the reach broke the speed instruction (the student was shown
+   * "Too slow"), false when it did not, null when it was not judged (no speed
+   * instruction, or the hand never arrived). For cleaning data later. Optional
+   * on input (a submission without it is stored with null); always present in
+   * what the class endpoint returns.
+   */
+  slow?: boolean | null;
 }
 
 /** What the browser POSTs to /api/submit. */
@@ -79,6 +93,12 @@ export interface ClassSubmission {
   /** When the browser sent it. The server stores its own receive time instead. */
   submittedAt: string;
   consciousAdjustment: WireAdjustment | null;
+  /**
+   * The student's answer to the device question, or null if unanswered. Stored
+   * for cleaning data later (e.g. leaving out trackpads); the class endpoint does
+   * not return it. Optional on input.
+   */
+  device?: WireDevice | null;
   trials: WireTrial[];
 }
 
@@ -172,6 +192,10 @@ export function parseSubmission(body: unknown): ParseResult {
   if (adjustment !== null && !(typeof adjustment === 'string' && (WIRE_ADJUSTMENTS as readonly string[]).includes(adjustment))) {
     return fail('consciousAdjustment', `consciousAdjustment must be null or one of: ${WIRE_ADJUSTMENTS.join(', ')}.`);
   }
+  const device = b.device ?? null;
+  if (device !== null && !(typeof device === 'string' && (WIRE_DEVICES as readonly string[]).includes(device))) {
+    return fail('device', `device must be null or one of: ${WIRE_DEVICES.join(', ')}.`);
+  }
 
   if (!Array.isArray(b.trials)) return fail('trials', 'trials must be an array.');
   if (b.trials.length < MIN_TRIALS || b.trials.length > MAX_TRIALS) {
@@ -203,7 +227,9 @@ export function parseSubmission(body: unknown): ParseResult {
       return fail(`${at}.pe`, 'pe must be null or a percentage from -200 to 200.');
     }
     if (typeof raw.valid !== 'boolean') return fail(`${at}.valid`, 'valid must be true or false.');
-    trials.push({ i: raw.i, phase: raw.phase as WirePhase, catch: raw.catch, rot: raw.rot, err, pe, valid: raw.valid });
+    const slow = raw.slow ?? null;
+    if (slow !== null && typeof slow !== 'boolean') return fail(`${at}.slow`, 'slow must be null, true or false.');
+    trials.push({ i: raw.i, phase: raw.phase as WirePhase, catch: raw.catch, rot: raw.rot, err, pe, valid: raw.valid, slow });
   }
 
   return {
@@ -216,6 +242,7 @@ export function parseSubmission(body: unknown): ParseResult {
       trialTier: b.trialTier as WireTier,
       submittedAt: b.submittedAt,
       consciousAdjustment: adjustment as WireAdjustment | null,
+      device: device as WireDevice | null,
       trials,
     },
   };

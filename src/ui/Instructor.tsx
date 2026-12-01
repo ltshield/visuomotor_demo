@@ -613,10 +613,13 @@ export function Instructor() {
               computer unless the student hands them in.
             </li>
             <li>
-              <strong>Class sharing is opt-in.</strong> A student who types a class code and presses Share
-              anonymously sends a compact summary: for each reach its block, catch flag, the rotation applied and two
-              numbers (the initial direction error and the path error of the cursor), plus which version they did and
-              their answer to the question about adjusting their aim. No name, no movement traces, no free-text answers and no browser or device details
+              <strong>Class sharing is opt-in.</strong> A student who presses Share anonymously (with or without a
+              section code) sends a compact summary: for each reach its block, catch flag, the rotation applied, two
+              numbers (the initial direction error and the path error of the cursor) and whether it was flagged “Too
+              slow”, plus which version they did, their answer to the question about adjusting their aim, and their
+              answer to what they moved the dot with (mouse, trackpad or other). The last two flags are stored so you
+              can leave out reaches or sessions that did not follow the instructions; the class view does not show
+              the device answer. No name, no movement traces, no free-text answers and no browser or computer details
               are sent, and the class view cannot show which line belongs to whom.
             </li>
             <li>

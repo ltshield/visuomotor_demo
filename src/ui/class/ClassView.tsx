@@ -665,7 +665,7 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
       <SummaryPanel view={view} total={model.total} />
 
       <p className="small muted class-footer">
-        Anonymous by design: students share a summary only if they choose to, with no name, account or device details,
+        Anonymous by design: students share a summary only if they choose to, with no name, account or computer details,
         and the server keeps no record of who sent what. A line on this page cannot be traced to a student.
         {data?.truncated &&
           ` ${everyone ? 'More sessions have been shared' : 'This class holds more submissions'} than can be shown (${MAX_SESSIONS_PER_CLASS}); a selection by random id is displayed.`}

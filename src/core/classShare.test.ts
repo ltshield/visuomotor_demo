@@ -65,12 +65,23 @@ describe('buildClassSubmission', () => {
   it('leaves out movement samples, timings, free text and anything about the computer', () => {
     const s = session('k7m2', { skipped: false, noticed: 'PRIVATE-NOTE-123', consciousAdjustment: 'yes', changedAim: null, device: 'trackpad' });
     const json = JSON.stringify(buildClassSubmission(s, 'neuro451', NOW));
-    for (const forbidden of ['PRIVATE-NOTE-123', 'trackpad', 'test-agent', 'samples', 'handX', 'tMs', 'environment', 'seed', 'userAgent']) {
+    for (const forbidden of ['PRIVATE-NOTE-123', 'test-agent', 'samples', 'handX', 'tMs', 'environment', 'seed', 'userAgent']) {
       expect(json).not.toContain(forbidden);
     }
     expect(Object.keys(buildClassSubmission(s, 'X', NOW)).sort()).toEqual(
-      ['classCode', 'consciousAdjustment', 'presetId', 'rotationDeg', 'sessionId', 'submittedAt', 'trialTier', 'trials'].sort(),
+      ['classCode', 'consciousAdjustment', 'device', 'presetId', 'rotationDeg', 'sessionId', 'submittedAt', 'trialTier', 'trials'].sort(),
     );
+  });
+
+  it('carries the two things needed to clean data later: the device answer and each reach’s “Too slow” flag', () => {
+    const answered = session('k7m2', { skipped: false, noticed: '', consciousAdjustment: null, changedAim: null, device: 'trackpad' });
+    const sub = buildClassSubmission(answered, 'X', NOW);
+    expect(sub.device).toBe('trackpad');
+    expect(buildClassSubmission(session('k7m2'), 'X', NOW).device).toBeNull();
+    // Each reach's flag is exactly the one recorded in the student's own data.
+    const recorded = finalAttempts(answered).map((t) => t.tooSlow ?? null);
+    expect(sub.trials.map((t) => t.slow)).toEqual(recorded);
+    expect(recorded.some((v) => v !== null)).toBe(true);
   });
 
   it('is accepted by the server’s checks unchanged (apart from the upper-cased class code)', () => {

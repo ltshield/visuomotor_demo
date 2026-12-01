@@ -6,7 +6,7 @@ A 5–10 minute browser activity for an undergraduate neuromechanics course. Stu
 - **Instructors:** the instructor page (`/instructor`) gives the general link (random assignment), direct links to each condition, custom protocols, and a class view for the projector.
 - **No accounts.** Movements are recorded in the browser tab and can be downloaded as JSON and CSV. The only thing that ever leaves the browser is the anonymous class summary a student chooses to share (Cloudflare Pages Functions + D1; optional, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
-> **Status.** 622 unit tests pass, and complete simulated sessions pass in real Chrome and Edge, including sharing to a local Cloudflare D1 database and reading it back on the class view. The v2 protocol was piloted with real participants. The current v4 protocol (a speed instruction, and the dot pinned at the center between reaches) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
+> **Status.** 625 unit tests pass, and complete simulated sessions pass in real Chrome and Edge, including sharing to a local Cloudflare D1 database and reading it back on the class view. The v2 protocol was piloted with real participants. The current v4 protocol (a speed instruction, and the dot pinned at the center between reaches) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
 
 ## Start here
 

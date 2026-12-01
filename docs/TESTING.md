@@ -14,7 +14,7 @@ Four layers of checking, and one that still needs a person.
 
 ## Results (30 November 2026)
 
-### Unit tests: 622 passed, 0 failed (22 files)
+### Unit tests: 625 passed, 0 failed (22 files)
 
 | File | Tests | Covers |
 |---|---|---|
@@ -27,8 +27,8 @@ Four layers of checking, and one that still needs a person.
 | `src/core/assignment.test.ts` | 18 | 50/50 assignment, link codes, custom links, seed override |
 | `src/core/record.test.ts` | 19 | Every field recorded, schema and app 2.3.0, metrics match the movement, interrupted and timed-out attempts kept |
 | `src/core/export.test.ts` | 24 | JSON round-trip, CSV contents and header, file names |
-| `src/core/classShare.test.ts` | 8 | The anonymous class summary: one entry per reach, both numbers, no samples/free text/device details, accepted by the server's checks |
-| `src/server/classApi.test.ts` | 44 | Schema parity with `db/schema.sql`; storage; atomic batches with roll-back; re-sending replaces; class full; class-code validation (optional section code, `ALL` reserved); the everyone view (every section and the unsectioned, each session once, capped, its own ETag); oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
+| `src/core/classShare.test.ts` | 9 | The anonymous class summary: one entry per reach, both numbers, the "Too slow" flags and device answer (for cleaning), no samples/free text/computer details, accepted by the server's checks |
+| `src/server/classApi.test.ts` | 46 | Schema parity with `db/schema.sql`; storage (incl. the device answer and "Too slow" flags, NULL from older clients, never returned to the class view); atomic batches with roll-back; re-sending replaces; class full; class-code validation (optional section code, `ALL` reserved); the everyone view (every section and the unsectioned, each session once, capped, its own ETag); oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
 | `src/input/pointerLock.test.ts` | 10 | Input axis sense, hardware sub-samples, timestamp guard |
 | `src/ui/concealment.test.tsx` | 22 | No revealing words on the welcome, task and reflection screens; identical task markup in both conditions |
 | `src/ui/TaskScreen.test.tsx` | 8 | Mouse events move the dot correctly; pause and resume; sound toggle |

@@ -126,18 +126,44 @@ npx wrangler d1 execute visuomotor-class --remote --file=./db/schema.sql
 
 ### Exporting a class's data
 
-To work with the numbers yourself (in a spreadsheet, say), this query lists every shared reach of one class, one row per reach. It also gives each reach's initial direction, which the class view does not show:
+To work with the numbers yourself (in a spreadsheet, say), this query lists every shared reach of one class, one row per reach. It also gives each reach's initial direction, which the class view does not show, and the two columns for cleaning the data (next section):
 
 ```sql
-SELECT s.id AS session, s.presetId AS version, s.consciousAdjustment AS adjusted_aim,
-       t.trialIndex + 1 AS trial, t.phase, t.isCatch AS catch_trial, t.rotationApplied AS rotation_deg,
-       t.initialDirErrorDeg AS initial_direction_deg, t.pathErrorPct AS path_error_pct
+SELECT s.id AS session, s.classCode AS section, s.presetId AS version, s.consciousAdjustment AS adjusted_aim,
+       s.device, t.trialIndex + 1 AS trial, t.phase, t.isCatch AS catch_trial, t.rotationApplied AS rotation_deg,
+       t.initialDirErrorDeg AS initial_direction_deg, t.pathErrorPct AS path_error_pct, t.tooSlow AS too_slow
 FROM trial_errors t JOIN sessions s ON s.id = t.sessionId
 WHERE s.classCode = 'NEURO451'
 ORDER BY s.presetId, s.id, t.trialIndex;
 ```
 
 Replace `NEURO451` with your code, in capitals. For everyone who has shared, replace the `WHERE` line with nothing (sessions shared without a section code have an empty `classCode`). Paste the query into the database's **Console** tab in the dashboard, or run it from a terminal with `npx wrangler d1 execute visuomotor-class --remote --command "<the query on one line>"` (add `--json` to get the rows as JSON). The `session` column is the random id the browser made up; it only tells you which reaches came from the same session.
+
+### Cleaning the data
+
+Some people will not follow the instructions (a trackpad, slow and careful reaches, giving up halfway). Each shared session carries what you need to leave them out:
+
+| Column | Table | Meaning |
+|---|---|---|
+| `device` | `sessions` | The student's own answer to "What did you use to move the dot?": `mouse`, `trackpad`, `other`, or empty if they skipped it |
+| `tooSlow` | `trial_errors` | 1 if the student was shown "Too slow" after that reach, 0 if not, empty if not judged |
+| `valid` | `trial_errors` | 0 if the reach could not be analysed |
+| `pathErrorPct` in the baseline | `trial_errors` | How far their paths strayed before anything changed. A careful mouse user stays within a few percent. |
+
+Sessions shared before these columns were added (30 November 2026) have them empty. This query gives one row per session, the least careful first:
+
+```sql
+SELECT s.id AS session, s.classCode AS section, s.presetId AS version, s.device,
+       COUNT(*) AS reaches,
+       ROUND(100.0 * SUM(t.tooSlow = 1) / COUNT(*)) AS pct_too_slow,
+       ROUND(100.0 * SUM(t.valid = 0) / COUNT(*)) AS pct_unusable,
+       ROUND(AVG(CASE WHEN t.phase = 'baseline' AND t.isCatch = 0 THEN ABS(t.pathErrorPct) END), 1) AS baseline_wobble_pct
+FROM sessions s JOIN trial_errors t ON t.sessionId = s.id
+GROUP BY s.id
+ORDER BY baseline_wobble_pct DESC;
+```
+
+**Decide the rules before you look at the results, then apply them to everyone.** For example: leave out trackpads, and sessions with more than 25% of reaches too slow, more than 20% unusable, or a baseline wobble above 15%. Never leave someone out because their effect was small or large: that makes the result look stronger than it is. The class view itself shows everyone who shared; cleaning happens in the exported data.
 
 ### Deleting a class's data
 
@@ -217,8 +243,8 @@ node e2e/full-session.mjs --link sudden --url http://127.0.0.1:8788/ --class TES
 ### Privacy
 
 - **Sharing is opt-in for each student.** Nothing is sent until the student presses **Share anonymously** (typing a section code first is optional). Every share is visible in the everyone view. The results page shows exactly what would be sent before they decide.
-- **What is sent.** For each reach: its position in the session, block, catch-trial flag, the rotation applied, the initial direction error (`err`), the path error (`pe`) and whether the reach had a usable value. For the session: the preset id, the rotation size, the length (Quick, Standard or Extended) and the answer to the question about consciously adjusting their aim. Also a random session id, used only so that a second press replaces the first copy, and the time of sending, which the server checks and discards (it records its own receive time instead).
-- **What is never sent:** names, accounts, movement traces, reach timings, free-text answers, or browser and device details. The tables in `db/schema.sql` have no column for anything else.
+- **What is sent.** For each reach: its position in the session, block, catch-trial flag, the rotation applied, the initial direction error (`err`), the path error (`pe`), whether the reach had a usable value, and whether the student was shown "Too slow" (`slow`). For the session: the preset id, the rotation size, the length (Quick, Standard or Extended), the answer to the question about consciously adjusting their aim, and the answer to what they moved the dot with (`device`: mouse, trackpad or other). The last two are for cleaning the data; the class view never shows the device answer. Also a random session id, used only so that a second press replaces the first copy, and the time of sending, which the server checks and discards (it records its own receive time instead).
+- **What is never sent:** names, accounts, movement traces, reach timings, free-text answers, or browser and computer details. The tables in `db/schema.sql` have no column for anything else.
 - **What the class view gets back.** The same numbers, without session ids and without times. Sessions come back in an order unrelated to when they arrived, so nobody can tell which line belongs to whom. The server stores its own receive time (for the "has anything changed" check) but never returns it; the version tag it sends (ETag) is an opaque hash.
 - **A class code is not a password.** Anyone who knows it can share to it or open its view. The data is anonymous and holds nothing sensitive, but do not treat the code as private. Use a new code for each class or section.
 - Delete a class's data when you no longer need it ([command above](#deleting-a-classs-data)).
@@ -238,7 +264,7 @@ node e2e/full-session.mjs --link sudden --url http://127.0.0.1:8788/ --class TES
 1. Open the site and complete a session yourself **with a physical mouse** (see the checklist in [TESTING.md](TESTING.md)).
 2. On the start page choose **For instructors** (or go to `/instructor`). It shows the general link and the direct links for your address, each with a Copy button, and sets up class views.
 3. If you set up class sharing, work through its [checklist](#checklist).
-4. Put your address into [PROFESSOR_QUICKSTART.md](PROFESSOR_QUICKSTART.md) in place of `YOUR-SITE.pages.dev`.
+4. If you deploy a copy at another address, put it into [PROFESSOR_QUICKSTART.md](PROFESSOR_QUICKSTART.md) in place of `visuomotor-lab.pages.dev`.
 
 ## Hosting anywhere else
 

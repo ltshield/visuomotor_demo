@@ -5,7 +5,8 @@
  * Of everything in a session record (thousands of mouse samples, timings,
  * browser details, free-text answers) this keeps two numbers per reach, the
  * initial hand direction error and the whole-path error of what the student
- * saw, plus the labels needed to plot them. The wire
+ * saw, plus the labels needed to plot them, and two things for cleaning data
+ * later: each reach's "Too slow" flag and the student's device answer. The wire
  * format and its limits are in classWire.ts, which the server shares.
  *
  * Key exports: `buildClassSubmission`, `tierOfPreset`, `fullRotationDeg`.
@@ -52,6 +53,7 @@ export function buildClassSubmission(session: SessionRecord, classCode: string, 
       err: err === null ? null : round2(err),
       pe: pe === null ? null : round2(pe),
       valid: err !== null,
+      slow: t.tooSlow ?? null,
     };
   });
   return {
@@ -62,6 +64,7 @@ export function buildClassSubmission(session: SessionRecord, classCode: string, 
     trialTier: tierOfPreset(session.preset),
     submittedAt: now.toISOString(),
     consciousAdjustment: session.reflection?.consciousAdjustment ?? null,
+    device: session.reflection?.device ?? null,
     trials,
   };
 }

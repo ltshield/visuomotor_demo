@@ -18,7 +18,8 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   rotationDeg INTEGER NOT NULL,
   trialTier TEXT NOT NULL,
   submittedAt TEXT NOT NULL,
-  consciousAdjustment TEXT
+  consciousAdjustment TEXT,
+  device TEXT
 )`,
   `CREATE TABLE IF NOT EXISTS trial_errors (
   sessionId TEXT NOT NULL,
@@ -29,6 +30,7 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   initialDirErrorDeg REAL,
   valid INTEGER NOT NULL,
   pathErrorPct REAL,
+  tooSlow INTEGER,
   PRIMARY KEY (sessionId, trialIndex)
 )`,
   `CREATE INDEX IF NOT EXISTS idx_sessions_class ON sessions(classCode)`,
@@ -41,4 +43,6 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
  */
 export const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string }> = [
   { table: 'trial_errors', column: 'pathErrorPct', type: 'REAL' },
+  { table: 'trial_errors', column: 'tooSlow', type: 'INTEGER' },
+  { table: 'sessions', column: 'device', type: 'TEXT' },
 ];

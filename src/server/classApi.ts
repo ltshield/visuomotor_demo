@@ -197,7 +197,16 @@ export async function handleSubmit(request: Request, env: Env, now: () => Date =
     // Flags are sent as 0/1 so the stored values do not depend on how a JSON
     // true/false would be converted.
     const rows = JSON.stringify(
-      s.trials.map((t) => ({ i: t.i, p: t.phase, c: t.catch ? 1 : 0, r: t.rot, e: t.err, pe: t.pe, v: t.valid ? 1 : 0 })),
+      s.trials.map((t) => ({
+        i: t.i,
+        p: t.phase,
+        c: t.catch ? 1 : 0,
+        r: t.rot,
+        e: t.err,
+        pe: t.pe,
+        v: t.valid ? 1 : 0,
+        s: t.slow === null || t.slow === undefined ? null : t.slow ? 1 : 0,
+      })),
     );
 
     // One transaction: remove any earlier copy of this session, then store the new one.
@@ -206,16 +215,16 @@ export async function handleSubmit(request: Request, env: Env, now: () => Date =
       db.prepare('DELETE FROM sessions WHERE id = ?').bind(s.sessionId),
       db
         .prepare(
-          'INSERT INTO sessions (id, classCode, presetId, rotationDeg, trialTier, submittedAt, consciousAdjustment) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO sessions (id, classCode, presetId, rotationDeg, trialTier, submittedAt, consciousAdjustment, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         )
-        .bind(s.sessionId, s.classCode, s.presetId, s.rotationDeg, s.trialTier, now().toISOString(), s.consciousAdjustment),
+        .bind(s.sessionId, s.classCode, s.presetId, s.rotationDeg, s.trialTier, now().toISOString(), s.consciousAdjustment, s.device ?? null),
       db
         .prepare(
           // Two parameters, in order of appearance: the session id, then the JSON array of reaches.
-          `INSERT INTO trial_errors (sessionId, trialIndex, phase, isCatch, rotationApplied, initialDirErrorDeg, valid, pathErrorPct)
+          `INSERT INTO trial_errors (sessionId, trialIndex, phase, isCatch, rotationApplied, initialDirErrorDeg, valid, pathErrorPct, tooSlow)
            SELECT ?, json_extract(value, '$.i'), json_extract(value, '$.p'), json_extract(value, '$.c'),
                   json_extract(value, '$.r'), json_extract(value, '$.e'), json_extract(value, '$.v'),
-                  json_extract(value, '$.pe')
+                  json_extract(value, '$.pe'), json_extract(value, '$.s')
            FROM json_each(?)`,
         )
         .bind(s.sessionId, rows),
@@ -254,6 +263,7 @@ interface TrialRow {
   initialDirErrorDeg: number | null;
   valid: number;
   pathErrorPct: number | null;
+  tooSlow: number | null;
 }
 
 /**
@@ -310,7 +320,7 @@ export async function handleClassGet(request: Request, env: Env, rawCode: string
     // Only the reaches of the sessions returned (the same sessions as above, by the same order and limit).
     const trialRows = await db
       .prepare(
-        `SELECT sessionId, trialIndex, phase, isCatch, rotationApplied, initialDirErrorDeg, valid, pathErrorPct
+        `SELECT sessionId, trialIndex, phase, isCatch, rotationApplied, initialDirErrorDeg, valid, pathErrorPct, tooSlow
          FROM trial_errors
          WHERE sessionId IN (SELECT id FROM sessions WHERE ${where} ORDER BY id LIMIT ?)
          ORDER BY sessionId, trialIndex`,
@@ -339,6 +349,7 @@ export async function handleClassGet(request: Request, env: Env, rawCode: string
         err: row.initialDirErrorDeg === null ? null : Number(row.initialDirErrorDeg),
         pe: row.pathErrorPct === null || row.pathErrorPct === undefined ? null : Number(row.pathErrorPct),
         valid: Number(row.valid) === 1,
+        slow: row.tooSlow === null || row.tooSlow === undefined ? null : Number(row.tooSlow) === 1,
       });
     }
 
