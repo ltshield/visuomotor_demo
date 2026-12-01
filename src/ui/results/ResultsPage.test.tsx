@@ -46,9 +46,9 @@ function customSession(settings: InstructorSettings): SessionRecord {
 
 function renderPage(session: SessionRecord, detailed: boolean, onTryOther = vi.fn()) {
   const other =
-    session.preset.id === 'rotation-sudden-45-v3'
+    session.preset.id === 'rotation-sudden-45-v4'
       ? 'Gradual 0°→45° rotation'
-      : session.preset.id === 'rotation-gradual-45-v3'
+      : session.preset.id === 'rotation-gradual-45-v4'
         ? 'Sudden 45° rotation'
         : null;
   const view = render(<ResultsPage session={session} otherVersionLabel={other} onTryOther={onTryOther} detailed={detailed} />);
@@ -221,7 +221,7 @@ describe('reveal', () => {
   });
 
   it('warns about carry-over on a repeat run', () => {
-    const second: SessionRecord = { ...gradual, runNumber: 2, previousPresetIds: ['rotation-sudden-45-v3'] };
+    const second: SessionRecord = { ...gradual, runNumber: 2, previousPresetIds: ['rotation-sudden-45-v4'] };
     const { text } = renderResults(second);
     expect(text()).toContain('This was run 2 of this visit');
     expect(text()).toContain('the two runs are not a fair comparison of the versions');
@@ -419,8 +419,8 @@ describe('custom protocols', () => {
     expect(screen.getByTestId('revealed-condition').textContent).toBe('Custom: sudden 30° rotation');
     expect(text()).toContain('rotated +30° (counterclockwise) all at once');
     expect(text()).toContain('It was set by the link you opened, which your instructor set up.');
-    expect(text()).toContain('Custom protocol: rotation-sudden-30-custom-v3');
-    expect(text()).toContain('This was a custom protocol set up by your instructor (rotation-sudden-30-custom-v3)');
+    expect(text()).toContain('Custom protocol: rotation-sudden-30-custom-v4');
+    expect(text()).toContain('This was a custom protocol set up by your instructor (rotation-sudden-30-custom-v4)');
     expect(text()).toContain('should not be compared or pooled with theirs');
   });
 
@@ -683,9 +683,9 @@ describe('downloads and next steps', () => {
 
     const calls = vi.mocked(downloadText).mock.calls;
     expect(calls.map((c) => c[0])).toEqual([
-      'motor-learning_rotation-sudden-45-v3_20261114-1530_session.json',
-      'motor-learning_rotation-sudden-45-v3_20261114-1530_trials.csv',
-      'motor-learning_rotation-sudden-45-v3_20261114-1530_events.csv',
+      'motor-learning_rotation-sudden-45-v4_20261114-1530_session.json',
+      'motor-learning_rotation-sudden-45-v4_20261114-1530_trials.csv',
+      'motor-learning_rotation-sudden-45-v4_20261114-1530_events.csv',
     ]);
     expect(calls.map((c) => c[2])).toEqual(['application/json', 'text/csv', 'text/csv']);
     const saved = JSON.parse(calls[0][1]) as SessionRecord;

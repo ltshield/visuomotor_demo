@@ -46,7 +46,7 @@ export const TASK_MESSAGES = {
   '': '',
   'center-first': 'Move the white dot into the ring at the center and hold it still.',
   'reach-first': 'A target lit up. Move the dot onto it in one quick, smooth movement, then hold it there until the target flashes.',
-  center: 'The dot jumps back to the center after every reach. Keep it still in the ring until the next target lights up.',
+  center: 'The dot jumps back to the center after every reach and stays there. Keep the mouse still until the next target lights up.',
   reach: 'Move the dot onto the lit target in one quick, smooth movement, then hold it there until it flashes.',
   'hidden-intro':
     'Next, the dot will disappear while you reach. That is expected: reach out to the lit target anyway, quickly, and hold still until it flashes. The dot comes back afterwards.',

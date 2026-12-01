@@ -42,6 +42,7 @@ Discussion prompts: Where did your hand aim while the rotation was on? What happ
 |---|---|
 | "My pointer vanished." | The page captures the mouse during the task. **Esc** releases it; **Resume** continues. A reach that was cut off is repeated. |
 | "The dot disappeared." | Intended on some reaches. Reach out to the lit target anyway and hold still; the reach registers when it flashes. |
+| "The next target won't appear." | The dot waits at the center until the mouse has been still for a moment. Moving the mouse cannot push the dot away, but it restarts the wait: keep the hand still. |
 | "It says Too slow." | Each reach should be one quick, smooth movement. The reach still counts; just go a little quicker next time. |
 | "It says time ran out." | The reach has 6 seconds to get onto the target and hold there for 0.4 s. |
 | "Start is greyed out." | The browser cannot capture the mouse. Use desktop Chrome or Edge. |

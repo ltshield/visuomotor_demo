@@ -49,6 +49,15 @@
  * between samples. All reach metrics are measured up to that point, so they do
  * not depend on how long the participant took to settle and hold.
  *
+ * PIN AT THE CENTRE (v4, `timing.centerStillWu`). Once the cursor is in the
+ * start circle it is held on the exact centre until the target appears, and
+ * `holdMs` counts only while the mouse is still (net travel within the
+ * allowance; more restarts the count). So the habitual pull back after the
+ * jump home, or repositioning the mouse, cannot push the cursor out, and no
+ * reach begins while the hand is still moving. The movements are still
+ * recorded (samples.preReach), as before. Without the setting (v3 and
+ * earlier) the cursor moves freely and must stay inside the circle.
+ *
  * SPEED (v3). At arrival, if the movement from onset took longer than
  * `timing.maxMovementMs`, the attempt is flagged `tooSlow` and the view carries
  * the "too-slow" notice until the next target appears. Nothing else changes:
@@ -300,6 +309,8 @@ export class TrialEngine<T extends EngineTrial = EngineTrial> {
   private readonly targetHoldMs: number;
   /** Distance from the start at which the hand counts as having arrived (wu). */
   private readonly arrivalR: number;
+  /** Pin at the centre (v4): the stillness allowance in wu, or null for the free-cursor rule. */
+  private readonly centerStillWu: number | null;
 
   private now: number;
   private phase: EnginePhase;
@@ -314,6 +325,8 @@ export class TrialEngine<T extends EngineTrial = EngineTrial> {
 
   /** When the current centred hold began (phase 'hold'). */
   private holdStartMs: number | null = null;
+  /** Pin at the centre: net mouse travel since the stillness count last (re)started. */
+  private stillOffset: Vec2 = ZERO;
   /** When the target zone was last entered during the reach; null while outside it. */
   private targetHoldStartMs: number | null = null;
   private notice: EngineNotice | null = null;
@@ -331,6 +344,7 @@ export class TrialEngine<T extends EngineTrial = EngineTrial> {
     this.config = config;
     this.targetHoldMs = targetHoldMsOf(config.timing);
     this.arrivalR = arrivalRadius(config.geometry, config.timing);
+    this.centerStillWu = config.timing.centerStillWu ?? null;
     this.now = options.startTimeMs;
     const start = this.confine(options.initialCursor ?? ZERO);
     this.hand = start;
@@ -355,6 +369,20 @@ export class TrialEngine<T extends EngineTrial = EngineTrial> {
     switch (this.phase) {
       case 'acquire':
       case 'hold': {
+        if (this.phase === 'hold' && this.centerStillWu !== null) {
+          // Pinned at the centre (v4): the cursor does not move. Movement only
+          // counts against the stillness the next target waits for: once the
+          // net travel since the count began exceeds the allowance, the count
+          // starts again. A resting hand's tremor mostly cancels out; a pull
+          // back toward the centre or a repositioned mouse does not.
+          pushPath(cur.pre, t, dx, dy, this.hand);
+          this.stillOffset = add(this.stillOffset, delta);
+          if (norm(this.stillOffset) > this.centerStillWu) {
+            this.holdStartMs = t;
+            this.stillOffset = ZERO;
+          }
+          break;
+        }
         // Between reaches the mapping is the identity and the cursor is kept
         // on screen, exactly like an ordinary pointer stopping at a screen edge.
         this.hand = this.confine(add(this.hand, delta));
@@ -477,6 +505,9 @@ export class TrialEngine<T extends EngineTrial = EngineTrial> {
     if (last && last.resumedAtMs === null) last.resumedAtMs = t;
     this.phase = 'acquire';
     this.holdStartMs = null;
+    // If the cursor is already in the start circle (it usually is: an
+    // interrupted reach jumps it home), the wait for the next target starts now.
+    this.updateCentering(t);
   }
 
   // ---- outputs ------------------------------------------------------------
@@ -582,6 +613,13 @@ export class TrialEngine<T extends EngineTrial = EngineTrial> {
     if (this.phase === 'acquire' && inside) {
       this.phase = 'hold';
       this.holdStartMs = t;
+      if (this.centerStillWu !== null) {
+        // Pin at the centre (v4): from here until the target appears the
+        // cursor sits on the exact centre, whatever the mouse does.
+        this.hand = { x: 0, y: 0 };
+        this.cursor = { x: 0, y: 0 };
+        this.stillOffset = ZERO;
+      }
     } else if (this.phase === 'hold' && !inside) {
       // Left the start circle early: the hold must begin again.
       this.phase = 'acquire';

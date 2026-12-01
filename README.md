@@ -6,7 +6,7 @@ A 5–10 minute browser activity for an undergraduate neuromechanics course. Stu
 - **Instructors:** the instructor page (`/instructor`) gives the general link (random assignment), direct links to each condition, custom protocols, and a class view for the projector.
 - **No accounts.** Movements are recorded in the browser tab and can be downloaded as JSON and CSV. The only thing that ever leaves the browser is the anonymous class summary a student chooses to share (Cloudflare Pages Functions + D1; optional, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
-> **Status.** 577 unit tests pass, and complete simulated sessions pass in real Chrome and Edge, including sharing to a local Cloudflare D1 database and reading it back on the class view. The v2 protocol was piloted with real participants. The current v3 protocol adds a speed instruction that **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
+> **Status.** 610 unit tests pass, and complete simulated sessions pass in real Chrome and Edge, including sharing to a local Cloudflare D1 database and reading it back on the class view. The v2 protocol was piloted with real participants. The current v4 protocol (a speed instruction, and the dot pinned at the center between reaches) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
 
 ## Start here
 
@@ -43,14 +43,14 @@ npm run dev          # development server at http://localhost:5173/
 
 **Flow:** Welcome → Practice and Experiment → three optional questions → Results (with optional class sharing). Separate pages: the instructor page (`/instructor`) and the class view (`/class/<CODE>`).
 
-**Each reach:** bring the dot into the center ring and hold; a target lights; make one quick, smooth movement to it and hold the dot inside it for 400 ms until it flashes; the dot jumps back to the center. A movement that takes longer than 500 ms is followed by "Too slow" (it still counts). With the cursor hidden, the hand only has to stay at the target's distance, in any direction.
+**Each reach:** the dot waits pinned at the center (moving the mouse cannot push it away) until the mouse has been still for 0.4 s; a target lights; make one quick, smooth movement to it and hold the dot inside it for 400 ms until it flashes; the dot jumps back to the center and stays there for the next reach. A movement that takes longer than 500 ms is followed by "Too slow" (it still counts). With the cursor hidden, the hand only has to stay at the target's distance, in any direction.
 
 **Two standard conditions**, identical except for how the rotation is introduced:
 
 | Preset id | Link | Rotation during the 22 rotated reaches |
 |---|---|---|
-| `rotation-sudden-45-v3` | `?c=k7m2` | +45° from the first one |
-| `rotation-gradual-45-v3` | `?c=p4x9` | 0° → 45° in 7 equal steps over 8 reaches, then 45° |
+| `rotation-sudden-45-v4` | `?c=k7m2` | +45° from the first one |
+| `rotation-gradual-45-v4` | `?c=p4x9` | 0° → 45° in 7 equal steps over 8 reaches, then 45° |
 
 Both run 8 baseline reaches (cursor hidden), 24 adaptation slots (cursor visible, with unannounced zero-rotation catch trials at slots 12 and 20) and 8 aftereffect reaches (no rotation, cursor hidden). A link with no code assigns one of the two at random. `?c=demo` runs a clearly labelled 16-reach Quick Demo, and the instructor page builds custom protocols (`?x=…`: rotation 15–60°, 16/40/64 reaches, aftereffect cursor, catch trials) that are never pooled with the standard versions. The condition is never shown to the student before the results page. Details: [docs/PRESETS.md](docs/PRESETS.md).
 
@@ -70,14 +70,14 @@ Protocol, trial logic, recording and analysis are plain TypeScript with no brows
 src/
   core/                 DOM-free logic (all unit tested)
     geometry.ts         coordinates, rotation matrix, cursor transformation
-    presets.ts          THE protocol configuration; versioned presets (v3 current, v2/v1 retired)
+    presets.ts          THE protocol configuration; versioned presets (v4 current, v3/v2/v1 retired)
     custom.ts           custom protocols from instructor settings; opaque link codes
     schedule.ts         preset + seed → balanced trial list; gradual ramp
     assignment.ts       random 50/50 assignment, link codes
     engine.ts           trial state machine and movement recorder (hold, arrival, speed, jump home)
     practice.ts         the unrecorded warm-up
     analysis.ts         metrics (initial direction, path error, path measures, timing)
-    record.ts           the saved session record (export schema 2.2.0)
+    record.ts           the saved session record (export schema 2.3.0)
     export.ts           JSON and CSV serialisation
     classWire.ts        class-sharing wire format and its validation (shared with the server)
     classShare.ts       builds the anonymous class summary from a session

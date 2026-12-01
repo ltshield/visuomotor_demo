@@ -14,18 +14,18 @@ Four layers of checking, and one that still needs a person.
 
 ## Results (30 November 2026)
 
-### Unit tests: 597 passed, 0 failed (22 files)
+### Unit tests: 610 passed, 0 failed (22 files)
 
 | File | Tests | Covers |
 |---|---|---|
 | `src/core/geometry.test.ts` | 20 | Rotation and cursor transformation, compensation in all 8 directions, signed angles, circle-crossing interpolation |
-| `src/core/presets.test.ts` | 37 | Stable ids; frozen snapshots of v3 (current) and v2 and v1 (retired); v3 = v2 + speed limit; canonical presets differ only in perturbation; arrival radius; `isTooSlow`; validation of bad presets |
+| `src/core/presets.test.ts` | 43 | Stable ids; frozen snapshots of v4 (current) and v3, v2 and v1 (retired); v4 = v3 + pin at the center; v3 = v2 + speed limit; canonical presets differ only in perturbation; arrival radius; `isTooSlow`; validation of bad presets |
 | `src/core/custom.test.ts` | 36 | Custom protocols from instructor settings; canonical protection over every setting combination; frozen link codes; duration estimate |
 | `src/core/schedule.test.ts` | 44 | 8/24/8 structure, catch slots, gradual ramp (0° … 45° in 7 steps), ramp counter not advanced by catch trials, balance, no immediate repeats, seed reproducibility |
-| `src/core/engine.test.ts` | 72 | Center hold, anchoring, rotation, hold-to-register (visible and hidden cursor), arrival, the speed instruction ("too-slow" note from arrival until the next go cue; reaction time not judged; hidden reaches alike), timeouts, jump home, interruptions, timestamps, concealment of the view |
+| `src/core/engine.test.ts` | 79 | Center hold, pin at the center (the dot stays put, movement restarts the wait, tremor within the allowance does not, a pull-back after the jump home is absorbed and recorded, the first reach and resuming after a pause), the free-cursor rule of v3, anchoring, rotation, hold-to-register (visible and hidden cursor), arrival, the speed instruction ("too-slow" note from arrival until the next go cue; reaction time not judged; hidden reaches alike), timeouts, jump home, interruptions, timestamps, concealment of the view |
 | `src/core/analysis.test.ts` | 52 | Signed error in all directions, hand vs cursor, initial vs endpoint direction, lateral deviation and the whole-path error (signed mean: side kept, S-shapes cancel), path length and efficiency, sampling-rate independence, nulls with reasons |
 | `src/core/assignment.test.ts` | 18 | 50/50 assignment, link codes, custom links, seed override |
-| `src/core/record.test.ts` | 19 | Every field recorded, schema and app 2.2.0, metrics match the movement, interrupted and timed-out attempts kept |
+| `src/core/record.test.ts` | 19 | Every field recorded, schema and app 2.3.0, metrics match the movement, interrupted and timed-out attempts kept |
 | `src/core/export.test.ts` | 24 | JSON round-trip, CSV contents and header, file names |
 | `src/core/classShare.test.ts` | 8 | The anonymous class summary: one entry per reach, both numbers, no samples/free text/device details, accepted by the server's checks |
 | `src/server/classApi.test.ts` | 39 | Schema parity with `db/schema.sql`; storage; atomic batches with roll-back; re-sending replaces; class full; class-code validation; oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
@@ -33,7 +33,7 @@ Four layers of checking, and one that still needs a person.
 | `src/ui/concealment.test.tsx` | 22 | No revealing words on the welcome, task and reflection screens; identical task markup in both conditions |
 | `src/ui/TaskScreen.test.tsx` | 8 | Mouse events move the dot correctly; pause and resume; sound toggle |
 | `src/ui/route.test.ts` | 6 | `/instructor`, `/class/<CODE>` and the legacy hash addresses |
-| `src/ui/Instructor.test.tsx` | 23 | Preset selector, canonical protection, duration estimate, links, reference text (incl. the speed rule), class-view set-up |
+| `src/ui/Instructor.test.tsx` | 23 | Preset selector, canonical protection, duration estimate, links, reference text (incl. the speed and centering rules), class-view set-up |
 | `src/ui/classClient.test.ts` | 10 | Every server answer, and a missing server, become a sentence; nothing throws |
 | `src/ui/class/model.test.ts` | 12 | Grouping by exact protocol (never pooled), mean and sample SD, per-student summaries, both measures, chart columns |
 | `src/ui/class/ClassView.test.tsx` | 8 | Invalid code, empty class, counts and means, measure switch, polling with the ETag, keeping data through a failed refresh, stopping on a site without a server |
@@ -43,16 +43,16 @@ Four layers of checking, and one that still needs a person.
 
 ### Full browser runs
 
-These runs check the simplified results page students now see. All passed every check. The first three are the latest, after the running average was added (they also check that it is drawn, one line per phase); the last three are from earlier the same day.
+These runs use the v4 presets and check the simplified results page students now see. Each also pulls the mouse back right after one reach, as people do, and checks that the dot stays pinned at the center and the next target waits. All passed every check.
 
-| Browser | Link | Viewport | Trials | Class share | Checks |
-|---|---|---|---|---|---|
-| Chrome 157 | Sudden (`?c=k7m2`) | 1366 × 768 | 40 | no | 89 / 89 |
-| Chrome 157 | Gradual (`?c=p4x9`) | 1366 × 768 | 40 | no | 90 / 90 |
-| Edge 158 | Quick Demo (`?c=demo`) | 1280 × 600 | 16 | no | 88 / 88 |
-| Chrome 157 | Sudden (`?c=k7m2`), via `npm run preview:class` | 1366 × 768 | 40 | yes | 96 / 96 |
-| Edge 158 | Gradual (`?c=p4x9`) | 1366 × 768 | 40 | no | 89 / 89 |
-| Chrome 157 | Custom (sudden 30°, Quick, visible aftereffect, no catch) | 1366 × 768 | 16 | no | 90 / 90 |
+| Browser | Link | Viewport | Trials | Checks |
+|---|---|---|---|---|
+| Chrome 157 | Sudden (`?c=k7m2`) | 1366 × 768 | 40 | 90 / 90 |
+| Edge 158 | Gradual (`?c=p4x9`) | 1366 × 768 | 40 | 91 / 91 |
+| Edge 158 | Quick Demo (`?c=demo`) | 1280 × 600 | 16 | 89 / 89 |
+| Chrome 157 | Custom (sudden 30°, Quick, visible aftereffect, no catch) | 1366 × 768 | 16 | 92 / 92 |
+
+Class sharing was last checked end to end on 30 November with the v3 presets (Sudden in Chrome via `npm run preview:class`, 96 / 96); the sharing code has not changed since.
 
 In every run the recorded initial direction matched the direction the simulated participant aimed in to within 0.6°, and the whole-path error of each straight reach matched its geometry to within 0.2 wu.
 

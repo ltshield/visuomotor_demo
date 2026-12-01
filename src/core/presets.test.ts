@@ -5,13 +5,16 @@ import {
   GRADUAL_45_V1,
   GRADUAL_45_V2,
   GRADUAL_45_V3,
+  GRADUAL_45_V4,
   QUICK_DEMO_45_V1,
   QUICK_DEMO_45_V2,
   QUICK_DEMO_45_V3,
+  QUICK_DEMO_45_V4,
   RETIRED_PRESETS,
   SUDDEN_45_V1,
   SUDDEN_45_V2,
   SUDDEN_45_V3,
+  SUDDEN_45_V4,
   arrivalRadius,
   getPresetById,
   isTooSlow,
@@ -28,7 +31,7 @@ import {
  *
  * If one of these tests fails you have changed what a released preset means.
  * Do not update the snapshot: restore the preset, add a new one with a new id
- * (e.g. `rotation-sudden-45-v3`) and add its snapshot here instead.
+ * (e.g. `rotation-sudden-45-v5`) and add its snapshot here instead.
  */
 const FROZEN_STRUCTURE = {
   targetAnglesDeg: [0, 45, 90, 135, 180, 225, 270, 315],
@@ -52,7 +55,9 @@ const FROZEN_GEOMETRY = {
 };
 const FROZEN_CRITERIA = { onsetFraction: 0.05, initialDirectionFraction: 0.25, minReachSamples: 4 };
 
-/** v3: as v2, plus the speed instruction (onset → arrival within 500 ms, else "Too slow"). */
+/** v4: as v3, plus the cursor pinned at the centre between reaches until the mouse is still (< 3 wu). */
+const FROZEN_V4_TIMING = { holdMs: 400, targetHoldMs: 400, maxMovementMs: 500, centerStillWu: 3, reachTimeoutMs: 6000, feedbackHoldMs: 300 };
+/** v3 (retired): as v2, plus the speed instruction (onset → arrival within 500 ms, else "Too slow"). No pinning: the key must stay ABSENT. */
 const FROZEN_V3_TIMING = { holdMs: 400, targetHoldMs: 400, maxMovementMs: 500, reachTimeoutMs: 6000, feedbackHoldMs: 300 };
 /** v2 (retired): reach onto the target and hold for 400 ms; no speed instruction (the key must stay ABSENT). */
 const FROZEN_V2_TIMING = { holdMs: 400, targetHoldMs: 400, reachTimeoutMs: 6000, feedbackHoldMs: 300 };
@@ -73,6 +78,9 @@ const semantics = (p: PresetConfig) => ({
 
 describe('stable preset identifiers', () => {
   it('uses the published ids', () => {
+    expect(SUDDEN_45_V4.id).toBe('rotation-sudden-45-v4');
+    expect(GRADUAL_45_V4.id).toBe('rotation-gradual-45-v4');
+    expect(QUICK_DEMO_45_V4.id).toBe('rotation-quickdemo-45-v4');
     expect(SUDDEN_45_V3.id).toBe('rotation-sudden-45-v3');
     expect(GRADUAL_45_V3.id).toBe('rotation-gradual-45-v3');
     expect(QUICK_DEMO_45_V3.id).toBe('rotation-quickdemo-45-v3');
@@ -96,7 +104,48 @@ describe('stable preset identifiers', () => {
   });
 });
 
-describe('frozen v3 semantics (the presets the app runs)', () => {
+describe('frozen v4 semantics (the presets the app runs)', () => {
+  it('rotation-sudden-45-v3 is unchanged', () => {
+    expect(semantics(SUDDEN_45_V4)).toEqual({
+      id: 'rotation-sudden-45-v4',
+      version: 4,
+      kind: 'canonical',
+      perturbation: { kind: 'sudden', angleDeg: 45 },
+      structure: FROZEN_STRUCTURE,
+      geometry: FROZEN_GEOMETRY,
+      timing: FROZEN_V4_TIMING,
+      criteria: FROZEN_CRITERIA,
+    });
+  });
+
+  it('rotation-gradual-45-v3 is unchanged', () => {
+    expect(semantics(GRADUAL_45_V4)).toEqual({
+      id: 'rotation-gradual-45-v4',
+      version: 4,
+      kind: 'canonical',
+      perturbation: { kind: 'gradual', startDeg: 0, endDeg: 45, rampReaches: 8 },
+      structure: FROZEN_STRUCTURE,
+      geometry: FROZEN_GEOMETRY,
+      timing: FROZEN_V4_TIMING,
+      criteria: FROZEN_CRITERIA,
+    });
+  });
+
+  it('rotation-quickdemo-45-v3 is unchanged', () => {
+    expect(semantics(QUICK_DEMO_45_V4)).toEqual({
+      id: 'rotation-quickdemo-45-v4',
+      version: 4,
+      kind: 'demo',
+      perturbation: { kind: 'sudden', angleDeg: 45 },
+      structure: FROZEN_QUICK_STRUCTURE,
+      geometry: FROZEN_GEOMETRY,
+      timing: FROZEN_V4_TIMING,
+      criteria: FROZEN_CRITERIA,
+    });
+  });
+});
+
+describe('frozen v3 semantics (retired, kept for reading old files)', () => {
   it('rotation-sudden-45-v3 is unchanged', () => {
     expect(semantics(SUDDEN_45_V3)).toEqual({
       id: 'rotation-sudden-45-v3',
@@ -134,6 +183,10 @@ describe('frozen v3 semantics (the presets the app runs)', () => {
       timing: FROZEN_V3_TIMING,
       criteria: FROZEN_CRITERIA,
     });
+  });
+
+  it('v3 timing has no centerStillWu key at all', () => {
+    for (const p of [SUDDEN_45_V3, GRADUAL_45_V3, QUICK_DEMO_45_V3]) expect('centerStillWu' in p.timing).toBe(false);
   });
 });
 
@@ -227,8 +280,11 @@ describe('frozen v1 semantics (retired, kept for reading old files)', () => {
 });
 
 describe('retired presets can no longer be run or assigned', () => {
-  it('are exactly the three v2 and the three v1 presets', () => {
+  it('are exactly the three v3, three v2 and three v1 presets', () => {
     expect(RETIRED_PRESETS.map((p) => p.id)).toEqual([
+      'rotation-sudden-45-v3',
+      'rotation-gradual-45-v3',
+      'rotation-quickdemo-45-v3',
       'rotation-sudden-45-v2',
       'rotation-gradual-45-v2',
       'rotation-quickdemo-45-v2',
@@ -249,12 +305,15 @@ describe('retired presets can no longer be run or assigned', () => {
 
   it('each has a current successor that differs only in timing (the trial rules)', () => {
     const pairs: Array<[PresetConfig, PresetConfig]> = [
-      [SUDDEN_45_V1, SUDDEN_45_V3],
-      [GRADUAL_45_V1, GRADUAL_45_V3],
-      [QUICK_DEMO_45_V1, QUICK_DEMO_45_V3],
-      [SUDDEN_45_V2, SUDDEN_45_V3],
-      [GRADUAL_45_V2, GRADUAL_45_V3],
-      [QUICK_DEMO_45_V2, QUICK_DEMO_45_V3],
+      [SUDDEN_45_V1, SUDDEN_45_V4],
+      [GRADUAL_45_V1, GRADUAL_45_V4],
+      [QUICK_DEMO_45_V1, QUICK_DEMO_45_V4],
+      [SUDDEN_45_V2, SUDDEN_45_V4],
+      [GRADUAL_45_V2, GRADUAL_45_V4],
+      [QUICK_DEMO_45_V2, QUICK_DEMO_45_V4],
+      [SUDDEN_45_V3, SUDDEN_45_V4],
+      [GRADUAL_45_V3, GRADUAL_45_V4],
+      [QUICK_DEMO_45_V3, QUICK_DEMO_45_V4],
     ];
     for (const [old, current] of pairs) {
       expect(current.structure).toEqual(old.structure);
@@ -271,19 +330,25 @@ describe('retired presets can no longer be run or assigned', () => {
     expect(maxMovementMs).toBe(500);
     expect(rest).toEqual(SUDDEN_45_V2.timing);
   });
+
+  it('v4 differs from v3 only by pinning the cursor at the centre', () => {
+    const { centerStillWu, ...rest } = SUDDEN_45_V4.timing;
+    expect(centerStillWu).toBe(3);
+    expect(rest).toEqual(SUDDEN_45_V3.timing);
+  });
 });
 
 describe('the two canonical presets', () => {
-  it('are exactly the v3 sudden and gradual presets', () => {
-    expect(CANONICAL_PRESETS.map((p) => p.id)).toEqual(['rotation-sudden-45-v3', 'rotation-gradual-45-v3']);
+  it('are exactly the v4 sudden and gradual presets', () => {
+    expect(CANONICAL_PRESETS.map((p) => p.id)).toEqual(['rotation-sudden-45-v4', 'rotation-gradual-45-v4']);
   });
 
   it('differ ONLY in the perturbation schedule', () => {
-    expect(SUDDEN_45_V3.structure).toEqual(GRADUAL_45_V3.structure);
-    expect(SUDDEN_45_V3.geometry).toEqual(GRADUAL_45_V3.geometry);
-    expect(SUDDEN_45_V3.timing).toEqual(GRADUAL_45_V3.timing);
-    expect(SUDDEN_45_V3.criteria).toEqual(GRADUAL_45_V3.criteria);
-    expect(SUDDEN_45_V3.perturbation).not.toEqual(GRADUAL_45_V3.perturbation);
+    expect(SUDDEN_45_V4.structure).toEqual(GRADUAL_45_V4.structure);
+    expect(SUDDEN_45_V4.geometry).toEqual(GRADUAL_45_V4.geometry);
+    expect(SUDDEN_45_V4.timing).toEqual(GRADUAL_45_V4.timing);
+    expect(SUDDEN_45_V4.criteria).toEqual(GRADUAL_45_V4.criteria);
+    expect(SUDDEN_45_V4.perturbation).not.toEqual(GRADUAL_45_V4.perturbation);
   });
 
   it('have 40 trials, 22 of them perturbed', () => {
@@ -294,15 +359,15 @@ describe('the two canonical presets', () => {
   });
 
   it('each names the other as "the other condition"; the demo has none', () => {
-    expect(otherCanonicalPreset(SUDDEN_45_V3.id)).toBe(GRADUAL_45_V3);
-    expect(otherCanonicalPreset(GRADUAL_45_V3.id)).toBe(SUDDEN_45_V3);
-    expect(otherCanonicalPreset(QUICK_DEMO_45_V3.id)).toBeUndefined();
+    expect(otherCanonicalPreset(SUDDEN_45_V4.id)).toBe(GRADUAL_45_V4);
+    expect(otherCanonicalPreset(GRADUAL_45_V4.id)).toBe(SUDDEN_45_V4);
+    expect(otherCanonicalPreset(QUICK_DEMO_45_V4.id)).toBeUndefined();
   });
 });
 
 describe('target hold and arrival radius', () => {
-  it('v3 and v2 presets hold for 400 ms and arrive at the near edge of the target', () => {
-    for (const p of [...ALL_PRESETS, SUDDEN_45_V2, GRADUAL_45_V2, QUICK_DEMO_45_V2]) {
+  it('v4, v3 and v2 presets hold for 400 ms and arrive at the near edge of the target', () => {
+    for (const p of [...ALL_PRESETS, SUDDEN_45_V3, GRADUAL_45_V3, QUICK_DEMO_45_V3, SUDDEN_45_V2, GRADUAL_45_V2, QUICK_DEMO_45_V2]) {
       expect(targetHoldMsOf(p.timing)).toBe(400);
       expect(arrivalRadius(p.geometry, p.timing)).toBe(222); // 240 − 18
     }
@@ -316,15 +381,15 @@ describe('target hold and arrival radius', () => {
   });
 
   it('a hold of 0 means the same as no hold', () => {
-    const timing = { ...SUDDEN_45_V3.timing, targetHoldMs: 0 };
+    const timing = { ...SUDDEN_45_V4.timing, targetHoldMs: 0 };
     expect(targetHoldMsOf(timing)).toBe(0);
-    expect(arrivalRadius(SUDDEN_45_V3.geometry, timing)).toBe(240);
+    expect(arrivalRadius(SUDDEN_45_V4.geometry, timing)).toBe(240);
   });
 
   it('any cursor position inside the target circle is at or beyond the arrival radius', () => {
     // This is why the near edge is used: resting in the target implies having arrived.
-    const { targetDistance: D, targetRadius: r } = SUDDEN_45_V3.geometry;
-    const R = arrivalRadius(SUDDEN_45_V3.geometry, SUDDEN_45_V3.timing);
+    const { targetDistance: D, targetRadius: r } = SUDDEN_45_V4.geometry;
+    const R = arrivalRadius(SUDDEN_45_V4.geometry, SUDDEN_45_V4.timing);
     for (let angle = 0; angle < 360; angle += 5) {
       const a = (angle * Math.PI) / 180;
       const p = { x: D + r * Math.cos(a), y: r * Math.sin(a) };
@@ -335,7 +400,7 @@ describe('target hold and arrival radius', () => {
 
 describe('validatePreset', () => {
   const variant = (edit: (p: PresetConfig) => void): PresetConfig => {
-    const copy: PresetConfig = structuredClone(SUDDEN_45_V3);
+    const copy: PresetConfig = structuredClone(SUDDEN_45_V4);
     edit(copy);
     return copy;
   };
@@ -381,17 +446,21 @@ describe('validatePreset', () => {
     expect(() => validatePreset(variant((p) => (p.timing.maxMovementMs = 0)))).toThrow(/maxMovementMs/);
     expect(() => validatePreset(variant((p) => (p.timing.maxMovementMs = p.timing.reachTimeoutMs)))).toThrow(/maxMovementMs/);
   });
+
+  it('rejects a stillness allowance that is not positive', () => {
+    expect(() => validatePreset(variant((p) => (p.timing.centerStillWu = 0)))).toThrow(/centerStillWu/);
+  });
 });
 
 describe('isTooSlow (the speed instruction)', () => {
   it('flags only movements longer than the limit', () => {
-    expect(isTooSlow(SUDDEN_45_V3.timing, 499)).toBe(false);
-    expect(isTooSlow(SUDDEN_45_V3.timing, 500)).toBe(false);
-    expect(isTooSlow(SUDDEN_45_V3.timing, 501)).toBe(true);
+    expect(isTooSlow(SUDDEN_45_V4.timing, 499)).toBe(false);
+    expect(isTooSlow(SUDDEN_45_V4.timing, 500)).toBe(false);
+    expect(isTooSlow(SUDDEN_45_V4.timing, 501)).toBe(true);
   });
 
   it('has no verdict without a speed instruction or without a movement time', () => {
     expect(isTooSlow(SUDDEN_45_V2.timing, 2000)).toBeNull();
-    expect(isTooSlow(SUDDEN_45_V3.timing, null)).toBeNull();
+    expect(isTooSlow(SUDDEN_45_V4.timing, null)).toBeNull();
   });
 });

@@ -2,20 +2,28 @@
  * presets.ts — the versioned experimental presets. This file IS the protocol
  * configuration: every trial count, angle, radius and timing value lives here.
  *
- * VERSIONING RULE: a preset id such as `rotation-sudden-45-v3` is a promise.
+ * VERSIONING RULE: a preset id such as `rotation-sudden-45-v4` is a promise.
  * Once it has been released, never edit its values in place — copy it, change
- * the copy, and give it a new id (`...-v4`). `presets.test.ts` contains a
+ * the copy, and give it a new id (`...-v5`). `presets.test.ts` contains a
  * frozen snapshot that fails if a released preset is altered.
  *
  * VERSIONS
- *   v3 (current)  As v2, plus a SPEED INSTRUCTION: participants are asked for
+ *   v4 (current)  As v3, plus PIN AT THE CENTRE: once the cursor is in the
+ *                 start circle it stays there (mouse movement no longer moves
+ *                 it), and the next target appears after `holdMs` in which the
+ *                 mouse moved less than `timing.centerStillWu` in total. The
+ *                 habitual pull back toward the centre after the jump home,
+ *                 or repositioning the mouse, can no longer push the cursor
+ *                 out of the circle, and no reach starts while the hand is
+ *                 still moving. These are the presets the app runs.
+ *   v3 (retired)  As v2, plus a SPEED INSTRUCTION: participants are asked for
  *                 quick, smooth reaches, and a reach whose movement (onset →
  *                 arrival) takes longer than `timing.maxMovementMs` is followed
  *                 by a "Too slow" note. Nothing is discarded. Slow reaches
  *                 leave time to steer the cursor back mid-reach, which hides
  *                 changes in aim; quick ones make adaptation show up in the
- *                 initial direction and on catch trials. These are the
- *                 presets the app runs.
+ *                 initial direction and on catch trials. Between reaches the
+ *                 cursor moved freely and had to stay in the start circle.
  *   v2 (retired)  Reach onto the target and HOLD there until it registers
  *                 (`timing.targetHoldMs`); the cursor then jumps back to the
  *                 centre. No speed instruction.
@@ -27,8 +35,8 @@
  * The two canonical presets share ONE structure, geometry, timing and set of
  * analysis criteria (`STANDARD_*` below) and differ only in `perturbation`.
  *
- * Key exports: `PresetConfig` and related types, `SUDDEN_45_V3`,
- * `GRADUAL_45_V3`, `QUICK_DEMO_45_V3`, `CANONICAL_PRESETS`, `ALL_PRESETS`,
+ * Key exports: `PresetConfig` and related types, `SUDDEN_45_V4`,
+ * `GRADUAL_45_V4`, `QUICK_DEMO_45_V4`, `CANONICAL_PRESETS`, `ALL_PRESETS`,
  * `RETIRED_PRESETS`, `getPresetById`, `otherCanonicalPreset`,
  * `targetHoldMsOf`, `arrivalRadius`, `isTooSlow`, `validatePreset`.
  */
@@ -74,6 +82,14 @@ export interface TaskTiming {
    * instruction (v1, v2).
    */
   maxMovementMs?: number;
+  /**
+   * Pin at the centre (v4): once the cursor is in the start circle it is held
+   * on the exact centre, and `holdMs` only counts while the mouse stays still,
+   * meaning it has moved less than this many wu in total (net) since the
+   * count began. More movement restarts the count. Absent = the v3 rule: the
+   * cursor moves freely and must stay inside the start circle for `holdMs`.
+   */
+  centerStillWu?: number;
   /** Time allowed from target onset for the reach to register (ms). */
   reachTimeoutMs: number;
   /** Pause after each reach, during which a registered target pulses and the cursor stays put (ms). */
@@ -186,9 +202,19 @@ const V2_TIMING: TaskTiming = {
  * arrival (222 units) is an unhurried flick with a mouse; reaches that take
  * longer are slow enough to be steered.
  */
-export const STANDARD_TIMING: TaskTiming = {
+const V3_TIMING: TaskTiming = {
   ...V2_TIMING,
   maxMovementMs: 500,
+};
+
+/**
+ * v4 pacing: v3 plus the cursor pinned at the centre between reaches. 3 wu of
+ * net mouse travel tolerates a resting hand's tremor (it mostly cancels out)
+ * but not a real movement, so the target appears only once the hand is still.
+ */
+export const STANDARD_TIMING: TaskTiming = {
+  ...V3_TIMING,
+  centerStillWu: 3,
 };
 
 export const STANDARD_CRITERIA: MovementCriteria = {
@@ -214,12 +240,12 @@ export const QUICK_STRUCTURE: ProtocolStructure = {
 };
 
 // ---------------------------------------------------------------------------
-// Canonical presets (v3) — what the app runs
+// Canonical presets (v4) — what the app runs
 // ---------------------------------------------------------------------------
 
-export const SUDDEN_45_V3: PresetConfig = {
-  id: 'rotation-sudden-45-v3',
-  version: 3,
+export const SUDDEN_45_V4: PresetConfig = {
+  id: 'rotation-sudden-45-v4',
+  version: 4,
   kind: 'canonical',
   label: 'Sudden 45° rotation',
   description:
@@ -231,9 +257,9 @@ export const SUDDEN_45_V3: PresetConfig = {
   criteria: STANDARD_CRITERIA,
 };
 
-export const GRADUAL_45_V3: PresetConfig = {
-  id: 'rotation-gradual-45-v3',
-  version: 3,
+export const GRADUAL_45_V4: PresetConfig = {
+  id: 'rotation-gradual-45-v4',
+  version: 4,
   kind: 'canonical',
   label: 'Gradual 0°→45° rotation',
   description:
@@ -252,9 +278,9 @@ export const GRADUAL_45_V3: PresetConfig = {
 // ---------------------------------------------------------------------------
 
 /** 4 baseline + 8 adaptation slots (1 catch) + 4 aftereffect = 16 reaches to four targets. */
-export const QUICK_DEMO_45_V3: PresetConfig = {
-  id: 'rotation-quickdemo-45-v3',
-  version: 3,
+export const QUICK_DEMO_45_V4: PresetConfig = {
+  id: 'rotation-quickdemo-45-v4',
+  version: 4,
   kind: 'demo',
   label: 'Quick Demo (sudden 45° rotation, 16 reaches)',
   description:
@@ -267,14 +293,55 @@ export const QUICK_DEMO_45_V3: PresetConfig = {
 };
 
 /** The two presets a first-time visitor is randomly assigned between. Order is fixed. */
-export const CANONICAL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V3, GRADUAL_45_V3];
+export const CANONICAL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V4, GRADUAL_45_V4];
 
 /** Every preset reachable through a fixed link code. Custom presets are built on demand (core/custom.ts). */
-export const ALL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V3, GRADUAL_45_V3, QUICK_DEMO_45_V3];
+export const ALL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V4, GRADUAL_45_V4, QUICK_DEMO_45_V4];
 
 // ---------------------------------------------------------------------------
-// Retired presets (v2, v1) — reference only; never run or assigned
+// Retired presets (v3, v2, v1) — reference only; never run or assigned
 // ---------------------------------------------------------------------------
+
+export const SUDDEN_45_V3: PresetConfig = {
+  id: 'rotation-sudden-45-v3',
+  version: 3,
+  kind: 'canonical',
+  label: 'Sudden 45° rotation (v3, retired)',
+  description:
+    'Retired. As v4, except that between reaches the cursor moved freely and had to be kept inside the start circle.',
+  structure: STANDARD_STRUCTURE,
+  perturbation: { kind: 'sudden', angleDeg: 45 },
+  geometry: STANDARD_GEOMETRY,
+  timing: V3_TIMING,
+  criteria: STANDARD_CRITERIA,
+};
+
+export const GRADUAL_45_V3: PresetConfig = {
+  id: 'rotation-gradual-45-v3',
+  version: 3,
+  kind: 'canonical',
+  label: 'Gradual 0°→45° rotation (v3, retired)',
+  description:
+    'Retired. As v4, except that between reaches the cursor moved freely and had to be kept inside the start circle.',
+  structure: STANDARD_STRUCTURE,
+  perturbation: { kind: 'gradual', startDeg: 0, endDeg: 45, rampReaches: 8 },
+  geometry: STANDARD_GEOMETRY,
+  timing: V3_TIMING,
+  criteria: STANDARD_CRITERIA,
+};
+
+export const QUICK_DEMO_45_V3: PresetConfig = {
+  id: 'rotation-quickdemo-45-v3',
+  version: 3,
+  kind: 'demo',
+  label: 'Quick Demo (v3, retired)',
+  description: 'Retired. The 16-reach demo under the v3 rules: speed instruction, cursor free between reaches.',
+  structure: QUICK_STRUCTURE,
+  perturbation: { kind: 'sudden', angleDeg: 45 },
+  geometry: STANDARD_GEOMETRY,
+  timing: V3_TIMING,
+  criteria: STANDARD_CRITERIA,
+};
 
 export const SUDDEN_45_V2: PresetConfig = {
   id: 'rotation-sudden-45-v2',
@@ -364,6 +431,9 @@ export const QUICK_DEMO_45_V1: PresetConfig = {
  * with them can be read against the definition they were made with.
  */
 export const RETIRED_PRESETS: readonly PresetConfig[] = [
+  SUDDEN_45_V3,
+  GRADUAL_45_V3,
+  QUICK_DEMO_45_V3,
   SUDDEN_45_V2,
   GRADUAL_45_V2,
   QUICK_DEMO_45_V2,
@@ -479,6 +549,7 @@ export function validatePreset(preset: PresetConfig): void {
   if (timing.maxMovementMs !== undefined && !(timing.maxMovementMs > 0 && timing.maxMovementMs < timing.reachTimeoutMs)) {
     fail('maxMovementMs must be positive and shorter than reachTimeoutMs');
   }
+  if (timing.centerStillWu !== undefined && !(timing.centerStillWu > 0)) fail('centerStillWu must be positive');
   const targetHoldMs = timing.targetHoldMs ?? 0;
   if (!(targetHoldMs >= 0)) fail('targetHoldMs must not be negative');
   if (targetHoldMs >= timing.reachTimeoutMs) fail('targetHoldMs must be shorter than reachTimeoutMs');

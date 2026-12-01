@@ -8,7 +8,7 @@ The results page offers three downloads. All are produced in the browser from th
 | `…_trials.csv` | One row per attempt, with all metrics. |
 | `…_events.csv` | One row per recorded mouse sample. |
 
-The time in the file name is the session's start time in **UTC**. Schema version: **2.2.0** (`schemaVersion` in the JSON). Missing values are `null` in JSON and empty cells in CSV.
+The time in the file name is the session's start time in **UTC**. Schema version: **2.3.0** (`schemaVersion` in the JSON). Missing values are `null` in JSON and empty cells in CSV.
 
 Units and signs: workspace units (wu), origin at the start, +x right, +y up; degrees, positive = counterclockwise; milliseconds on the browser's monotonic clock (origin = page load). See [METRICS.md](METRICS.md).
 
@@ -22,9 +22,9 @@ Numbers inside sample arrays are rounded to 3 decimals (0.001 wu, 0.001 ms). All
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schemaVersion` | string | Version of this schema: `"2.2.0"`. |
-| `app` | `{name, version}` | The application that produced the file (`visuomotor-learning-lab`, `2.2.0`). |
-| `conventions` | object of strings | Plain-language key to units and signs, so the file can be read on its own: `coordinates`, `angles`, `rotation`, `time`, `lateralDeviation`, `directionError`, `arrival`, `registering`, `speed`, `sampleRounding`. |
+| `schemaVersion` | string | Version of this schema: `"2.3.0"`. |
+| `app` | `{name, version}` | The application that produced the file (`visuomotor-learning-lab`, `2.3.0`). |
+| `conventions` | object of strings | Plain-language key to units and signs, so the file can be read on its own: `coordinates`, `angles`, `rotation`, `time`, `lateralDeviation`, `directionError`, `arrival`, `registering`, `speed`, `centering`, `sampleRounding`. |
 | `sessionId` | string | Random label for this run. Not a participant identifier; nothing links two runs. |
 | `createdAtIso` | string | Wall-clock time the session started (Start pressed), ISO 8601, UTC. |
 | `completedAtIso` | string | `createdAtIso` + `durations.totalTaskMs`: about when the last recorded trial ended. |
@@ -58,6 +58,7 @@ The values the analysis depends on, with those of every current preset:
 | `timing.holdMs` | 400 | Centre hold before the target appears (ms). |
 | `timing.targetHoldMs` | 400 | Time in the target zone for a reach to register (ms). Absent or 0 means the reach registers the instant the hand arrives (v1). |
 | `timing.maxMovementMs` | 500 | Speed instruction (v3): a movement from onset to arrival longer than this is followed by "Too slow" and flagged `tooSlow`. The reach still counts. Absent in v1 and v2 presets. |
+| `timing.centerStillWu` | 3 | Pin at the center (v4): between reaches the cursor is held on the exact center, and the next target appears after `holdMs` in which the mouse moved less than this (wu, net). Absent in v1 to v3, where the cursor moved freely and had to stay inside the start circle. |
 | `timing.reachTimeoutMs` | 6000 | Time allowed from the go cue for the reach to register (ms). |
 | `timing.feedbackHoldMs` | 300 | Pause after each reach, before the cursor jumps back to the center (ms). |
 | `criteria.onsetFraction` | 0.05 | Movement onset at 5% of D. |
@@ -283,11 +284,11 @@ The arrival point itself is not a row: it lies between the last `reach` row and 
 ```python
 import json, pandas as pd
 
-session = json.load(open("motor-learning_rotation-sudden-45-v3_20261114-1530_session.json"))
+session = json.load(open("motor-learning_rotation-sudden-45-v4_20261114-1530_session.json"))
 finals = [t for t in session["trials"] if t["isFinalAttempt"] and t["valid"]]
 errors = [(t["trialNumber"], t["metrics"]["hand"]["initialDirectionErrorDeg"]) for t in finals]
 
-trials = pd.read_csv("motor-learning_rotation-sudden-45-v3_20261114-1530_trials.csv")
+trials = pd.read_csv("motor-learning_rotation-sudden-45-v4_20261114-1530_trials.csv")
 trials = trials[trials.is_final_attempt & trials.valid]
 
 # Path error as on the results page: the cursor's whole-path error in % of D,
@@ -304,6 +305,7 @@ Bump `SCHEMA_VERSION` in `src/core/record.ts` when a field is renamed, removed o
 
 | Version | Changes |
 |---|---|
+| **2.3.0** | Pin at the center (v4 presets): `preset.timing.centerStillWu` (3 wu) and the convention `centering`. Before each go cue the cursor is held on the center, so `samples.preReach` positions stay at 0 while `dx`, `dy` still record the mouse, and `startAnchorOffset` is 0. Additive. |
 | **2.2.0** | The speed instruction of the v3 presets: `preset.timing.maxMovementMs` (500 ms) and, per attempt, `tooSlow` (true when the movement from onset to arrival took longer and the participant was shown "Too slow"; null without a speed instruction or when the hand never arrived), the convention `speed`, and the CSV column `too_slow` (column 25; later columns move up by one). Additive. |
 | **2.1.0** | Adds `metrics.hand.meanSignedLateralDeviation` and `metrics.cursor.meanSignedLateralDeviation`, the whole-path error (signed lateral deviation averaged along the outward path), and the CSV columns `hand_mean_signed_lateral_dev` and `cursor_mean_signed_lateral_dev`. Nothing else changes; 2.0.0 files lack only this. |
 | **2.0.0** | Hold-to-complete and the jump home (v2 presets). `samples.reach` now runs to the end of the hold, not just to the crossing; `crossing` is the arrival at `crossing.radius` (new) and gains `sampleIndex`; `times.completionMs` is that arrival; `valid` means "the hand arrived", so a timed-out reach can be valid. New: `holdCompleted`, `times.holdCompletionMs`, `preset.timing.targetHoldMs`, `reflection.consciousAdjustment`. `samples.postReach` is always empty; `reflection.changedAim` is no longer asked (always null). Also new in 2.0.0 files: `assignment.customSettings`, the `custom-link` method and preset `kind` `custom`. CSV: new `hold_completed`, `hold_completion_ms` and `arrival_radius` columns; in the events CSV a `settle` segment replaces `post_reach`. |

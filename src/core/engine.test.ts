@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { TrialEngine, type EngineConfig, type EngineTrial } from './engine';
 import { norm, targetPosition, type Vec2 } from './geometry';
-import { SUDDEN_45_V3, arrivalRadius } from './presets';
+import { SUDDEN_45_V4, arrivalRadius } from './presets';
 import { generateSchedule, type TrialSpec } from './schedule';
 import { EngineDriver, engineConfigFor, runScriptedSession } from './testUtils';
 
-const preset = SUDDEN_45_V3;
+const preset = SUDDEN_45_V4;
 const baseConfig = engineConfigFor(preset);
 const D = preset.geometry.targetDistance;
 const TARGET_R = preset.geometry.targetRadius;
@@ -14,6 +14,9 @@ const R = arrivalRadius(preset.geometry, preset.timing);
 const { holdMs, reachTimeoutMs, feedbackHoldMs } = preset.timing;
 const targetHoldMs = preset.timing.targetHoldMs!;
 const SQRT_HALF = Math.SQRT1_2;
+/** The rule of v3 and earlier: between reaches the cursor moves freely and must stay inside the start circle. */
+const FREE_CURSOR: Partial<EngineConfig['timing']> = { centerStillWu: undefined };
+const centerStillWu = preset.timing.centerStillWu!;
 
 function trial(overrides: Partial<EngineTrial> = {}): EngineTrial {
   return { targetIndex: 0, targetAngleDeg: 0, rotationDeg: 0, feedback: 'visible', ...overrides };
@@ -144,8 +147,8 @@ describe('centre acquisition and hold', () => {
     expect(engine.getView().activeTargetIndex).toBe(3);
   });
 
-  it('restarts the hold if the cursor leaves the start circle early', () => {
-    const { engine, driver } = setup([trial()]);
+  it('free-cursor rule (v3): restarts the hold if the cursor leaves the start circle early', () => {
+    const { engine, driver } = setup([trial()], { timing: FREE_CURSOR });
     driver.move(-50, -50, 100);
     driver.wait(holdMs - 100);
     driver.move(40, 0, 20); // drift out
@@ -183,9 +186,91 @@ describe('centre acquisition and hold', () => {
   });
 });
 
-describe('anchoring at the go cue', () => {
-  it('snaps both hand and cursor to the exact start and records the removed offset', () => {
+describe('pin at the centre (v4)', () => {
+  it('uses a 3-unit stillness allowance', () => {
+    expect(centerStillWu).toBe(3);
+  });
+
+  it('once the cursor reaches the start circle it is pinned to the exact centre, so the anchor removes nothing', () => {
     const { engine, driver } = setup([trial({ rotationDeg: 45 })]);
+    driver.move(-45, -44, 100); // ends at (5, 6), inside the start circle
+    expect(engine.getView().phase).toBe('hold');
+    expect(engine.getView().cursor).toEqual({ x: 0, y: 0 });
+    driver.move(30, 0, 20); // under the free-cursor rule this would leave the circle
+    expect(engine.getView().cursor).toEqual({ x: 0, y: 0 });
+    expect(engine.getView().phase).toBe('hold');
+    driver.wait(holdMs + 32);
+    expect(engine.getView().phase).toBe('reach');
+    engine.interrupt('window-blur', driver.t + 5);
+    expect(engine.getRecords()[0].startAnchorOffset).toEqual({ x: 0, y: 0 });
+  });
+
+  it('a movement during the wait restarts it; the target appears once the mouse has been still for the full hold', () => {
+    const { engine, driver } = setup([trial()], { initialCursor: { x: 0, y: 0 } });
+    driver.wait(16);
+    expect(engine.getView().phase).toBe('hold');
+    driver.wait(holdMs - 100);
+    driver.move(20, 0, 20); // a real movement: more than the allowance
+    expect(engine.getView().cursor).toEqual({ x: 0, y: 0 });
+    expect(engine.getView().holdFraction).toBeLessThan(0.1); // the count started again
+    driver.wait(holdMs - 50);
+    expect(engine.getView().phase).toBe('hold');
+    driver.wait(100);
+    expect(engine.getView().phase).toBe('reach');
+  });
+
+  it('a resting hand’s tremor, within the allowance, does not hold the target back', () => {
+    const { engine, driver } = setup([trial()], { initialCursor: { x: 0, y: 0 } });
+    driver.wait(16);
+    const holdStarted = driver.t;
+    driver.move(2, 0, 30);
+    driver.move(-2, 1, 30);
+    driver.move(1, -2, 30);
+    driver.wait(holdMs - (driver.t - holdStarted) + 20);
+    expect(engine.getView().phase).toBe('reach');
+  });
+
+  it('after the jump home, the habitual pull back cannot move the cursor; it only delays the target, and is recorded', () => {
+    const { engine, driver } = setup([trial(), trial()]);
+    driver.trial(0);
+    expect(engine.getView().cursor).toEqual({ x: 0, y: 0 });
+    driver.move(-120, 10, 150); // the hand pulled back toward the middle of the mouse pad
+    expect(engine.getView().cursor).toEqual({ x: 0, y: 0 });
+    expect(engine.getView().phase).toBe('hold');
+    driver.wait(holdMs - 50);
+    expect(engine.getView().phase).toBe('hold'); // still waiting: the pull restarted the count
+    driver.wait(100);
+    expect(engine.getView().phase).toBe('reach');
+    driver.reach(0);
+    driver.settle();
+    driver.finishFeedback();
+    const pre = engine.getRecords()[1].preReach;
+    expect(pre.dx.reduce((a, b) => a + b, 0)).toBeCloseTo(-120, 6); // the movement is kept...
+    expect(pre.x.every((x) => x === 0)).toBe(true); // ...but the virtual hand never left the centre
+  });
+
+  it('the first reach still asks for the cursor to be brought into the circle', () => {
+    const { engine, driver } = setup([trial()]); // starts at (50, 50)
+    driver.move(-20, 0, 20);
+    expect(engine.getView().phase).toBe('acquire');
+    expect(engine.getView().cursor.x).toBeCloseTo(30, 9);
+  });
+
+  it('after a pause, the wait starts again from the centre without any movement', () => {
+    const { engine, driver } = setup([trial()], { initialCursor: { x: 0, y: 0 } });
+    driver.wait(100);
+    engine.interrupt('window-blur', driver.t);
+    driver.t += 500;
+    engine.resume(driver.t);
+    expect(engine.getView().phase).toBe('hold');
+    driver.wait(holdMs + 32);
+    expect(engine.getView().phase).toBe('reach');
+  });
+});
+
+describe('anchoring at the go cue', () => {
+  it('free-cursor rule (v3): snaps both hand and cursor to the exact start and records the removed offset', () => {
+    const { engine, driver } = setup([trial({ rotationDeg: 45 })], { timing: FREE_CURSOR });
     driver.move(-45, -44, 100); // ends at (5, 6), inside the start circle
     driver.wait(holdMs + 32);
     expect(engine.getView().phase).toBe('reach');
@@ -868,8 +953,8 @@ describe('the jump home: no return movement', () => {
     expect(engine.getView().cursor.y).toBeCloseTo(50 * SQRT_HALF, 9);
   });
 
-  it('a drift away from the centre after the jump restarts the dwell and is recorded as pre-reach movement', () => {
-    const { engine, driver } = setup([trial(), trial()]);
+  it('free-cursor rule (v3): a drift away from the centre after the jump restarts the dwell and is recorded as pre-reach movement', () => {
+    const { engine, driver } = setup([trial(), trial()], { timing: FREE_CURSOR });
     driver.trial(0);
     driver.wait(holdMs - 100);
     driver.move(30, 0, 20); // leaves the start circle (radius 14)
@@ -911,8 +996,9 @@ describe('interruptions (pointer-lock or focus loss)', () => {
 
     engine.resume(driver.t + 2000);
     driver.t += 2000;
-    expect(engine.getView().phase).toBe('acquire');
-    expect(engine.getView().cursor).toEqual({ x: 0, y: 0 }); // resumes from the centre
+    // Resumes from the centre, already inside the start circle, so the wait for the target starts at once.
+    expect(engine.getView().phase).toBe('hold');
+    expect(engine.getView().cursor).toEqual({ x: 0, y: 0 });
     driver.trial(180);
 
     const records = engine.getRecords();
@@ -1075,8 +1161,8 @@ describe('concealment: what the renderer is told', () => {
   });
 
   it('runs a full 40-trial session and never leaks design words or announces a phase change', () => {
-    const schedule = generateSchedule(SUDDEN_45_V3, 5);
-    const config = engineConfigFor(SUDDEN_45_V3);
+    const schedule = generateSchedule(SUDDEN_45_V4, 5);
+    const config = engineConfigFor(SUDDEN_45_V4);
     const engine = new TrialEngine<TrialSpec>(schedule, config, { startTimeMs: 0 });
     const driver = new EngineDriver(engine, config, 0, schedule);
     const atGo: Array<{ trialNumber: number; snapshot: string }> = [];
@@ -1111,8 +1197,8 @@ describe('concealment: what the renderer is told', () => {
   });
 
   it('applies and records the scheduled rotation on every trial of a full session', () => {
-    const schedule = generateSchedule(SUDDEN_45_V3, 8);
-    const { engine } = runScriptedSession(SUDDEN_45_V3, schedule, () => 0);
+    const schedule = generateSchedule(SUDDEN_45_V4, 8);
+    const { engine } = runScriptedSession(SUDDEN_45_V4, schedule, () => 0);
     const records = engine.getRecords();
     expect(records).toHaveLength(40);
     records.forEach((r, i) => {
@@ -1133,9 +1219,9 @@ describe('concealment: what the renderer is told', () => {
   it('a participant with a large aftereffect completes every hidden-cursor reach', () => {
     // 40° clockwise of every target with the cursor hidden: exactly the case the
     // direction-free hidden zone exists for.
-    const schedule = generateSchedule(SUDDEN_45_V3, 12);
+    const schedule = generateSchedule(SUDDEN_45_V4, 12);
     const aim = (t: TrialSpec) => (t.phase === 'adaptation' ? -45 : -40);
-    const { engine } = runScriptedSession(SUDDEN_45_V3, schedule, aim);
+    const { engine } = runScriptedSession(SUDDEN_45_V4, schedule, aim);
     const hiddenRecords = engine.getRecords().filter((r) => !r.cursorVisibleDuringReach);
     expect(hiddenRecords).toHaveLength(16);
     for (const r of hiddenRecords) {

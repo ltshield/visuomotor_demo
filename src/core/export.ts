@@ -306,7 +306,7 @@ export function eventsToCsv(session: SessionRecord): string {
 // File names
 // ---------------------------------------------------------------------------
 
-/** Names like `motor-learning_rotation-sudden-45-v3_20261114-1530_session.json` (UTC time of the session). */
+/** Names like `motor-learning_rotation-sudden-45-v4_20261114-1530_session.json` (UTC time of the session). */
 export function exportFileNames(session: SessionRecord): { json: string; trialsCsv: string; eventsCsv: string } {
   const stamp = session.createdAtIso.replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
   const stem = `motor-learning_${session.preset.id}_${stamp}`;

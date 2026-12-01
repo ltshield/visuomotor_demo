@@ -28,6 +28,8 @@ A is the near edge of the target. A cursor resting anywhere inside the target ci
 
 Arrival is found by linear interpolation between the two samples that bracket it, so the endpoint lies exactly on the circle of radius A and does not depend on how often the mouse reports. The first sample at or beyond A (`crossing.sampleIndex`) is replaced by that interpolated point.
 
+Movement **before** the go cue is never included either: while the dot waits at the center (pinned there in v4), any mouse movement, such as pulling the mouse back after the previous reach or repositioning it, is saved in `samples.preReach` and ignored by every metric, and each reach is re-centered on the exact start position when the target appears.
+
 What follows arrival is recorded but **never** included in these metrics: steering the cursor onto the target and holding it there until the reach registers (`settle` rows in the events CSV; drawn separately in the trial inspector). So path length, endpoint error and movement duration do not depend on how long someone took to settle. The center hold before the go cue is not included either, and there is no return movement: after each reach the cursor jumps back to the center.
 
 A reach that arrived but ran out of time before its hold registered (`outcome: timeout`, `holdCompleted: false`) is still valid and analysed: its outward movement is complete.

@@ -56,12 +56,12 @@ function option(name, fallback) {
 const flag = (name) => process.argv.includes(`--${name}`);
 
 const LINKS = {
-  general: { query: '', presetIds: ['rotation-sudden-45-v3', 'rotation-gradual-45-v3'], method: 'random-50-50' },
-  sudden: { query: '?c=k7m2', presetIds: ['rotation-sudden-45-v3'], method: 'direct-link' },
-  gradual: { query: '?c=p4x9', presetIds: ['rotation-gradual-45-v3'], method: 'direct-link' },
-  demo: { query: '?c=demo', presetIds: ['rotation-quickdemo-45-v3'], method: 'direct-link' },
+  general: { query: '', presetIds: ['rotation-sudden-45-v4', 'rotation-gradual-45-v4'], method: 'random-50-50' },
+  sudden: { query: '?c=k7m2', presetIds: ['rotation-sudden-45-v4'], method: 'direct-link' },
+  gradual: { query: '?c=p4x9', presetIds: ['rotation-gradual-45-v4'], method: 'direct-link' },
+  demo: { query: '?c=demo', presetIds: ['rotation-quickdemo-45-v4'], method: 'direct-link' },
   // The query for this one is read from the instructor panel at run time.
-  custom: { query: null, presetIds: ['rotation-sudden-30-custom-quick-aevisible-nocatch-v3'], method: 'custom-link' },
+  custom: { query: null, presetIds: ['rotation-sudden-30-custom-quick-aevisible-nocatch-v4'], method: 'custom-link' },
 };
 
 const linkName = option('link', 'sudden');
@@ -229,6 +229,9 @@ try {
   /** The one reach made slowly on purpose, to see the speed instruction at work. */
   const SLOW_TRIAL = 3;
   let slowNoteShown = false;
+  /** The reach after which the participant pulls the mouse back, as people do after the dot jumps home. */
+  const PULL_TRIAL = 5;
+  let pinnedAfterPull = null;
 
   for (;;) {
     let seen = await participant.look();
@@ -309,6 +312,13 @@ try {
       if (s.phase !== 'feedback' && s.phase !== 'reach') {
         // No return movement: the dot is simply back on the centre, visible, with no hand movement made.
         if (s.cursor.visible && s.cursor.x === 0 && s.cursor.y === 0) jumpsHome += 1;
+        // Once, pull the mouse back toward the middle of the mouse pad: the dot must stay pinned at the center,
+        // and the next target must wait for the hand to be still again.
+        if (trialNumber === PULL_TRIAL) {
+          await participant.moveBy(-90, 30, 10);
+          const after = await participant.look();
+          pinnedAfterPull = !!after && after.cursor.visible && after.cursor.x === 0 && after.cursor.y === 0 && after.phase !== 'reach';
+        }
         break;
       }
       await sleep(15);
@@ -317,6 +327,7 @@ try {
   console.log(`  completed ${log.length} trials`);
   check('nothing revealing was shown during the task', !revealedDuringTask);
   check('a slow reach is followed by "Too slow" on screen', slowNoteShown);
+  check('pulling the mouse back after a reach leaves the dot pinned at the center', pinnedAfterPull === true);
   check('a neutral progress bar was shown', sawProgressBar);
   check('one mid-reach interruption was exercised', interruptionDone);
   check('every reach registered with a visible confirmation', log.every((t) => t.registered), `${log.filter((t) => t.registered).length} of ${log.length}`);
@@ -444,7 +455,7 @@ try {
     return Math.hypot(t.samples.reach.cursorX[n] - t.targetX, t.samples.reach.cursorY[n] - t.targetY) <= session.preset.geometry.targetRadius;
   }));
   check('no movement is recorded after a reach (the dot jumps home)', session.trials.every((t) => t.samples.postReach.tMs.length === 0));
-  check('schema and app are version 2.2', session.schemaVersion === '2.2.0' && session.app.version === '2.2.0');
+  check('schema and app are version 2.3', session.schemaVersion === '2.3.0' && session.app.version === '2.3.0');
 
   // Protocol as executed.
   const phases = (name) => finals.filter((t) => t.phase === name);
@@ -532,7 +543,7 @@ try {
     const classTab = await context.newPage();
     await classTab.goto(`${server.url}class/${classCode}`);
     await classTab.getByTestId('class-updated').filter({ hasText: /^Last updated/ }).waitFor({ timeout: 10000 });
-    const seriesKey = session.preset.id === 'rotation-sudden-45-v3' ? 'sudden' : session.preset.id === 'rotation-gradual-45-v3' ? 'gradual' : null;
+    const seriesKey = session.preset.id === 'rotation-sudden-45-v4' ? 'sudden' : session.preset.id === 'rotation-gradual-45-v4' ? 'gradual' : null;
     check('the class view shows the code in capitals', (await classTab.getByTestId('class-code').innerText()) === classCode.toUpperCase());
     check('the class view counts the shared session', Number(await classTab.getByTestId('class-total').innerText()) >= 1, await classTab.getByTestId('class-total').innerText());
     if (seriesKey) {
@@ -560,13 +571,13 @@ try {
   const presetValue = () => instructor.getByLabel('Preset', { exact: true }).inputValue();
   const protocolId = () => instructor.getByTestId('protocol-id').innerText();
   const estimate = () => instructor.getByTestId('duration-estimate').innerText();
-  check('the panel starts on the canonical sudden preset', (await presetValue()) === 'sudden' && (await protocolId()) === 'rotation-sudden-45-v3');
+  check('the panel starts on the canonical sudden preset', (await presetValue()) === 'sudden' && (await protocolId()) === 'rotation-sudden-45-v4');
   check('the duration estimate is shown', /^About 5 minutes/.test(await estimate()), await estimate());
   check('no Custom option before anything is changed', (await instructor.locator('#preset-select option').allInnerTexts()).join('|') === 'Sudden 45°|Gradual 0°→45°|Quick Demo');
   await instructor.screenshot({ path: path.join(outDir, '10-instructor.png'), fullPage: true });
 
   await instructor.getByLabel('30°', { exact: true }).check();
-  check('changing a setting switches the preset to Custom with a new id', (await presetValue()) === 'custom' && (await protocolId()) === 'rotation-sudden-30-custom-v3', await protocolId());
+  check('changing a setting switches the preset to Custom with a new id', (await presetValue()) === 'custom' && (await protocolId()) === 'rotation-sudden-30-custom-v4', await protocolId());
   check('the pooling warning is shown for a custom protocol', /Custom sessions will not be pooled with canonical preset data in class comparisons\./.test(await instructor.getByTestId('custom-warning').innerText()));
   check('a single custom link appears', (await instructor.getByRole('button', { name: 'Copy custom link' }).count()) === 1 && /\?x=[0-9a-z]{4}$/.test(await linkValue(instructor, 'Custom link')), await linkValue(instructor, 'Custom link'));
   await instructor.getByLabel('Extended (64 trials)', { exact: true }).check();
@@ -575,7 +586,7 @@ try {
   await instructor.screenshot({ path: path.join(outDir, '10b-instructor-custom.png'), fullPage: true });
 
   await instructor.getByLabel('Preset', { exact: true }).selectOption('gradual');
-  check('choosing a preset restores its defaults and its canonical id', (await protocolId()) === 'rotation-gradual-45-v3' && (await instructor.getByTestId('custom-warning').count()) === 0);
+  check('choosing a preset restores its defaults and its canonical id', (await protocolId()) === 'rotation-gradual-45-v4' && (await instructor.getByTestId('custom-warning').count()) === 0);
   await instructor.close();
 
   // The address printed for the first release still opens the panel.
