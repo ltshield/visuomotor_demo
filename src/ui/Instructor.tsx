@@ -565,7 +565,8 @@ export function Instructor() {
             )}
             {t.maxMovementMs !== undefined && (
               <li data-testid="speed-rule">
-                <strong>Quick reaches.</strong> Students are asked for one quick, smooth movement per reach. If the
+                <strong>Quick reaches.</strong> Students are asked for one quick, smooth movement per reach, straight to
+                the target at about the same pace each time, without stopping or adjusting partway. If the
                 movement from its start to arriving at the target takes longer than {t.maxMovementMs} ms, “Too slow”
                 appears until the next target lights. The reach still counts and is analysed. Slow reaches leave time
                 to steer the cursor back mid-reach, which hides changes in aim and makes catch trials look unchanged.
