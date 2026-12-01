@@ -552,11 +552,9 @@ try {
       check('a non-standard protocol gets its own view', (await classTab.locator('#class-view-select option').allInnerTexts()).some((t) => t.startsWith(session.preset.id)));
     }
     check('the class chart is drawn', (await classTab.locator('.class-view .recharts-surface').count()) >= 1);
-    check('the class view shows path error first', /^Path error on every trial/.test(await classTab.getByTestId('class-chart-title').innerText()));
+    check('the class view shows the path error', /^Path error on every trial/.test(await classTab.getByTestId('class-chart-title').innerText()));
+    check('the class view offers no other measure', (await classTab.getByRole('button', { name: 'Initial direction' }).count()) === 0);
     await classTab.screenshot({ path: path.join(outDir, '09b-class-view.png'), fullPage: true });
-    await classTab.getByRole('button', { name: 'Initial direction' }).click();
-    check('the class view switches to initial direction', (await classTab.getByTestId('class-chart-title').innerText()) === 'Initial direction error on every trial');
-    await classTab.screenshot({ path: path.join(outDir, '09c-class-view-direction.png'), fullPage: true });
     await classTab.close();
   }
 

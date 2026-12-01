@@ -4,7 +4,7 @@
  * checked in a real browser; here we check what the page says, how it polls,
  * and that a failed refresh never wipes what is already on screen.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClassResponse, ClassSession } from '../../core/classWire';
 import { GRADUAL_45_V4, SUDDEN_45_V4 } from '../../core/presets';
@@ -79,18 +79,22 @@ describe('class view', () => {
     expect(document.body.textContent).toContain('Descriptive only');
   });
 
-  it('switches every number to the initial direction, and back', async () => {
+  it('shows only the path error: there is no switch to another measure', async () => {
     const fetchImpl = server(() => json(response([session(SUDDEN_45_V4.id, -20), session(SUDDEN_45_V4.id, -30)])));
     render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} />);
     await waitFor(() => expect(screen.getByTestId('class-total').textContent).toBe('2'));
-    fireEvent.click(screen.getByRole('button', { name: 'Initial direction' }));
-    expect(screen.getByRole('button', { name: 'Initial direction' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Initial direction' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Path error' })).toBeNull();
+    expect(screen.queryByText('Measure shown:')).toBeNull();
+    expect(screen.getByTestId('class-chart-title').textContent).toMatch(/^Path error on every trial/);
+  });
+
+  it('can still draw the initial direction when asked to in code (switched off on screen)', async () => {
+    const fetchImpl = server(() => json(response([session(SUDDEN_45_V4.id, -20), session(SUDDEN_45_V4.id, -30)])));
+    render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} measure="err" />);
+    await waitFor(() => expect(screen.getByTestId('class-total').textContent).toBe('2'));
     expect(screen.getByTestId('class-chart-title').textContent).toBe('Initial direction error on every trial');
     expect(screen.getByTestId('class-catch-sudden').textContent).toContain('−25° ± 7.1°');
-    fireEvent.click(screen.getByRole('button', { name: 'Path error' }));
-    expect(screen.getByTestId('class-catch-sudden').textContent).toContain('−12.5% ± 3.5%');
-    // Switching is local: it does not ask the server again.
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('polls with the version it holds, and keeps the data when the server says nothing changed', async () => {

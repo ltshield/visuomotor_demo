@@ -6,7 +6,7 @@ A 5–10 minute browser activity for an undergraduate neuromechanics course. Stu
 - **Instructors:** the instructor page (`/instructor`) gives the general link (random assignment), direct links to each condition, custom protocols, and a class view for the projector.
 - **No accounts.** Movements are recorded in the browser tab and can be downloaded as JSON and CSV. The only thing that ever leaves the browser is the anonymous class summary a student chooses to share (Cloudflare Pages Functions + D1; optional, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
-> **Status.** 610 unit tests pass, and complete simulated sessions pass in real Chrome and Edge, including sharing to a local Cloudflare D1 database and reading it back on the class view. The v2 protocol was piloted with real participants. The current v4 protocol (a speed instruction, and the dot pinned at the center between reaches) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
+> **Status.** 611 unit tests pass, and complete simulated sessions pass in real Chrome and Edge, including sharing to a local Cloudflare D1 database and reading it back on the class view. The v2 protocol was piloted with real participants. The current v4 protocol (a speed instruction, and the dot pinned at the center between reaches) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
 
 ## Start here
 
@@ -60,7 +60,7 @@ Both run 8 baseline reaches (cursor hidden), 24 adaptation slots (cursor visible
 
 The full analysis from earlier versions (catch-trial callout, rotation timeline, initial-direction and path-error charts, tables, path overlays, single-reach inspector, long debrief) is still in the code, switched off: `ResultsPage` takes a `detailed` prop, false by default, and its tests render both versions. Pass `detailed` in `App.tsx` to show it again.
 
-**Class view** (`/class/<CODE>`, for the projector). One thin line per student who shared, the mean and ±1 SD for each version, catch trials marked, path error or initial direction, refreshing every 15 seconds. Descriptive only, and anonymous by design.
+**Class view** (`/class/<CODE>`, for the projector). One thin line per student who shared, the mean and ±1 SD for each version, catch trials marked, all as path error, refreshing every 15 seconds. Descriptive only, and anonymous by design.
 
 ## How the code is organised
 

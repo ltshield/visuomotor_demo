@@ -116,7 +116,22 @@ npx wrangler d1 execute visuomotor-class --remote --file=./db/schema.sql
 1. Open `https://<your-site>/instructor`, select **I am an instructor: show the details**, type a test code such as `TEST1` under "See the whole class on the projector", and open the class view.
 2. In another window, do a session (the 16-reach Quick Demo at `https://<your-site>/?c=demo` is fastest), and at the bottom of the results page share it with `TEST1`.
 3. Within 15 seconds the session appears on the class view. (A Quick Demo session is listed under **Protocol shown**, separately from the standard versions.)
-4. Delete the test data (next section).
+4. Delete the test data (see "Deleting a class's data" below).
+
+### Exporting a class's data
+
+To work with the numbers yourself (in a spreadsheet, say), this query lists every shared reach of one class, one row per reach. It also gives each reach's initial direction, which the class view does not show:
+
+```sql
+SELECT s.id AS session, s.presetId AS version, s.consciousAdjustment AS adjusted_aim,
+       t.trialIndex + 1 AS trial, t.phase, t.isCatch AS catch_trial, t.rotationApplied AS rotation_deg,
+       t.initialDirErrorDeg AS initial_direction_deg, t.pathErrorPct AS path_error_pct
+FROM trial_errors t JOIN sessions s ON s.id = t.sessionId
+WHERE s.classCode = 'NEURO451'
+ORDER BY s.presetId, s.id, t.trialIndex;
+```
+
+Replace `NEURO451` with your code, in capitals. Paste the query into the database's **Console** tab in the dashboard, or run it from a terminal with `npx wrangler d1 execute visuomotor-class --remote --command "<the query on one line>"` (add `--json` to get the rows as JSON). The `session` column is the random id the browser made up; it only tells you which reaches came from the same session.
 
 ### Deleting a class's data
 

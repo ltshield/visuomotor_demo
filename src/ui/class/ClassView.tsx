@@ -4,9 +4,13 @@
  *
  * It shows every anonymous session shared with one class code: each student
  * as a thin line against trial number, with the mean and a ±1 SD band on top,
- * one colour per standard version. Two measures, switchable: the path error of
- * the cursor (shown first) and the initial hand direction. It asks the server
+ * one colour per standard version. The measure is the path error of the
+ * cursor, the same idea as the students' own results chart. It asks the server
  * for news every 15 seconds, so curves appear as students share.
+ *
+ * The initial hand direction is still shared by students and can be drawn
+ * here too, but it is switched off: there is no button for it, only the
+ * `measure` prop (default 'pe'). Pass measure="err" to bring it back.
  *
  * WHAT THE PAGE MUST NOT DO
  *   - Identify anyone. It has nothing to identify them with: the API returns
@@ -486,17 +490,18 @@ interface ClassViewProps {
   /** Injectable for tests. */
   fetchImpl?: FetchLike;
   pollMs?: number;
+  /** Which measure to draw: path error (the default, and the only one offered on screen) or initial direction. */
+  measure?: ClassMetric;
 }
 
-export function ClassView({ code, fetchImpl, pollMs = POLL_MS }: ClassViewProps) {
+export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }: ClassViewProps) {
   const classCode = normalizeClassCode(code);
   const [data, setData] = useState<ClassResponse | null>(null);
   /** When the server last confirmed the state on screen (fresh data, or "nothing has changed"). */
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [problem, setProblem] = useState<{ message: string; at: Date; fatal: boolean } | null>(null);
   const [viewKey, setViewKey] = useState('standard');
-  /** Path error first: it shows the error students experienced, and the sudden/gradual contrast most plainly. */
-  const [metric, setMetric] = useState<ClassMetric>('pe');
+  const metric = measure;
   const [refreshToken, setRefreshToken] = useState(0);
   const etag = useRef<string | null>(null);
   const inFlight = useRef(false);
@@ -628,16 +633,6 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS }: ClassViewProps)
       )}
 
       <section className="card viz-card">
-        <div className="results-toolbar class-measure" role="group" aria-label="Which measure the chart shows">
-          <span className="results-toolbar-label">Measure shown:</span>
-          <div className="segmented">
-            {(['pe', 'err'] as const).map((m) => (
-              <button key={m} type="button" className={metric === m ? 'is-on' : ''} aria-pressed={metric === m} onClick={() => setMetric(m)}>
-                {MEASURES[m].name}
-              </button>
-            ))}
-          </div>
-        </div>
         <h2 data-testid="class-chart-title">{MEASURES[metric].title}</h2>
         <p className="viz-intro">{MEASURES[metric].intro}</p>
         <LegendRow items={legend} />

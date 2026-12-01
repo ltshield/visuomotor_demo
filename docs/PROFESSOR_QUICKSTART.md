@@ -30,9 +30,9 @@ A laptop or desktop, a **physical mouse** (trackpads work poorly), **Chrome or E
 
 ## Reading the class view
 
-- **Path error** (shown first): how far each student's cursor path strayed from the straight line to the target. It jumps when the rotation appears, shrinks as students adapt, and goes **negative** on the catch trials and in the aftereffect block if the adaptation carried over. Sudden students experience a large error that decays; gradual students never experience a large error. That contrast is the point of the two versions.
-- **Initial direction**: where each hand set off, a quarter of the way out. It shows the change in *aim*, before steering. Switch between the two with the buttons above the chart.
-- **Expect partial effects.** An aftereffect of 10–20° (not 45°) is typical after a short session, and single students are noisy. The class mean, with its ±1 SD band, is where the pattern is clearest. Everything on the page is descriptive, not a statistical test.
+- **Path error** (the one measure on the projector): how far each student's cursor path strayed from the straight line to the target, as a percentage of the reach distance. It jumps when the rotation appears, shrinks as students adapt, and goes **negative** on the catch trials and in the aftereffect block if the adaptation carried over. Sudden students experience a large error that decays; gradual students never experience a large error. That contrast is the point of the two versions.
+- **Expect partial effects.** After a short session the aftereffect is usually a path error of about 8–16%, which is what a reach veering 10–20° off gives (a full 45° veer would be about 33%). Single students are noisy. The class mean, with its ±1 SD band, is where the pattern is clearest. Everything on the page is descriptive, not a statistical test.
+- Each shared reach also carries its initial direction (where the hand set off, a quarter of the way out). The projector does not show it, but it is in the database and in the export query in the deployment guide.
 
 Discussion prompts: Where did your hand aim while the rotation was on? What happened on the catch trials? Did your first reach after the rotation was removed still veer? Did you notice the rotation, and did you try to aim differently?
 
