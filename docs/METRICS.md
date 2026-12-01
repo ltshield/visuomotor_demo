@@ -95,6 +95,13 @@ deviation(trial) = pathError(trial) − mean(pathError over the valid baseline r
 
 Subtracting the baseline removes habitual curvature (many mice arc one way on some directions), so the aftereffect can be read directly against the 0 line. If no baseline reach has a value, nothing is subtracted and 0 means a straight path. The baseline average is not saved in the files; it is computed from them (`deviationFromBaseline` in `src/ui/results/model.ts`).
 
+The chart draws each reach as a dot and adds a **running average** (`runningAverage`, same file) so the trend shows through the scatter:
+
+- centred, over up to 5 reaches: the reach itself and two on each side;
+- computed **within each phase only**, so it never blends the end of one phase into the start of the next (which would smear the sudden jump and the start of the aftereffect into slopes); windows are cut short at phase edges;
+- **catch trials are left out** of every window, since they are deliberately different reaches; the average is still drawn at a catch trial's position, from its neighbours;
+- reaches without a value are skipped, and a window with fewer than two values gives no average.
+
 Everything below is still computed and saved in every file. In the app it appears only in the **detailed** results view, which is switched off for students (see the README).
 
 ## Summary values (detailed results view)

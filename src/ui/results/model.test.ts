@@ -11,6 +11,7 @@ import type { TrialSpec } from '../../core/schedule';
 import { scriptedSessionRecord } from '../../core/testUtils';
 import {
   PROGRESS_LEVELS_PCT,
+  RUNNING_AVERAGE_HALF_WIDTH,
   aimAndArrival,
   catchCallout,
   catchComparisons,
@@ -23,6 +24,7 @@ import {
   pathPanels,
   phaseBands,
   resampleByProgress,
+  runningAverage,
   seenPathError,
   signedWithDirection,
   trialPoints,
@@ -529,6 +531,48 @@ describe('deviation from the participant’s own baseline', () => {
     expect(baselinePct).toBeNull();
     const after = points.findIndex((p) => p.phase === 'aftereffect');
     expect(values[after]).toBeCloseTo(expected(-18), 6);
+  });
+});
+
+describe('runningAverage (the trend line on the student chart)', () => {
+  // Standard protocol: trials 1–8 baseline, 9–32 perturbation (catch at 20 and 28), 33–40 aftereffect.
+  const points = trialPoints(sudden);
+  /** Value = trial number, so every expected average is easy to work out by hand. */
+  const byTrial = points.map((p) => p.trialNumber);
+
+  it('averages the 5 reaches centred on each reach', () => {
+    expect(RUNNING_AVERAGE_HALF_WIDTH).toBe(2);
+    const avg = runningAverage(points, byTrial);
+    expect(avg[4]).toBeCloseTo((3 + 4 + 5 + 6 + 7) / 5, 10); // trial 5
+    expect(avg[12]).toBeCloseTo((11 + 12 + 13 + 14 + 15) / 5, 10); // trial 13
+  });
+
+  it('never reaches into the next phase: windows are cut at the phase edges', () => {
+    const avg = runningAverage(points, byTrial);
+    expect(avg[7]).toBeCloseTo((6 + 7 + 8) / 3, 10); // trial 8, the last baseline reach
+    expect(avg[8]).toBeCloseTo((9 + 10 + 11) / 3, 10); // trial 9, the first rotated reach
+    expect(avg[32]).toBeCloseTo((33 + 34 + 35) / 3, 10); // trial 33, the first aftereffect reach
+  });
+
+  it('leaves catch trials out of every window, but still gives the trend at their position', () => {
+    const values = byTrial.map((v, i) => (points[i].isCatch ? -1000 : v));
+    const avg = runningAverage(points, values);
+    expect(avg[18]).toBeCloseTo((17 + 18 + 19 + 21) / 4, 10); // trial 19: trial 20 (catch) is skipped
+    expect(avg[19]).toBeCloseTo((18 + 19 + 21 + 22) / 4, 10); // AT trial 20, from its neighbours
+    expect(avg.every((a) => a === null || a > 0)).toBe(true); // the catch value never gets in
+  });
+
+  it('skips reaches without a value, and gives nothing with fewer than two values in the window', () => {
+    const values = byTrial.map((v, i) => (points[i].phase === 'baseline' && i > 0 ? null : v));
+    const avg = runningAverage(points, values);
+    expect(avg[0]).toBeNull(); // only trial 1 itself has a value
+    expect(avg[3]).toBeNull();
+    expect(avg[9]).toBeCloseTo((9 + 10 + 11 + 12) / 4, 10); // trial 10 is unaffected
+  });
+
+  it('is what deviationFromBaseline returns alongside the values', () => {
+    const series = deviationFromBaseline(points);
+    expect(series.average).toEqual(runningAverage(points, series.values));
   });
 });
 

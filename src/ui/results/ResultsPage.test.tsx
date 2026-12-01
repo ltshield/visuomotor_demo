@@ -95,6 +95,14 @@ describe('the page students see (simple, the default)', () => {
     }
   });
 
+  it('draws a running average through the dots and says what it is', () => {
+    const { container } = renderSimple(sudden);
+    const chart = container.querySelector('#deviation-chart')?.textContent ?? '';
+    expect(chart).toContain('Running average of 5 reaches');
+    expect(chart).toContain('The thick line is your running average over 5 reaches (catch trials left out)');
+    expect(chart).toContain('follow the running average rather than single dots');
+  });
+
   it('explains the three phases in order, numbered as on the chart: what happened, what to look for, why', () => {
     renderSimple(sudden);
     const cards = [1, 2, 3].map((n) => screen.getByTestId(`phase-${n}`).textContent ?? '');
@@ -107,7 +115,7 @@ describe('the page students see (simple, the default)', () => {
     expect(cards[1]).toContain('That gradual adjustment is adaptation.');
     expect(cards[2]).toContain('Aftereffect');
     expect(cards[2]).toContain('Trials 33–40 · cursor hidden · no rotation');
-    expect(cards[2]).toContain('Dots below 0, especially on the first reaches');
+    expect(cards[2]).toContain('The running average below 0, especially at first');
     expect(cards[2]).toContain('That leftover change is an aftereffect.');
     for (const card of cards) {
       expect(card).toContain('What happened');
@@ -127,7 +135,7 @@ describe('the page students see (simple, the default)', () => {
     const card = screen.getByTestId('phase-2').textContent ?? '';
     expect(card).toContain('rotated 0° → 45°');
     expect(card).toContain('starting at 0° and growing to 45° over 8 reaches');
-    expect(card).toContain('the dots tend to stay closer to 0');
+    expect(card).toContain('the running average tends to stay closer to 0');
     expect(card).toContain('In the sudden version the full 45° arrived at once');
   });
 

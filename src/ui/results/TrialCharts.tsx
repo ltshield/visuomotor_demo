@@ -31,7 +31,15 @@ import {
 import { formatDeg, formatSignedDeg, formatSignedPct } from '../presetText';
 import { AXIS_TICK, ChartCard, SeriesDot, TooltipCard, VIZ, type LegendItem } from './chartTheme';
 import { METRIC_INFO } from './InfoNote';
-import { describeDirection, initialErrorFor, type DeviationSeries, type PathKind, type PhaseBand, type TrialPoint } from './model';
+import {
+  RUNNING_AVERAGE_HALF_WIDTH,
+  describeDirection,
+  initialErrorFor,
+  type DeviationSeries,
+  type PathKind,
+  type PhaseBand,
+  type TrialPoint,
+} from './model';
 
 /** Hovering one chart moves the crosshair on the other. */
 const SYNC_ID = 'per-trial';
@@ -432,15 +440,38 @@ interface DeviationProps {
   deviation: DeviationSeries;
 }
 
+/** Reaches in the running average's window, for the words on the chart. */
+const AVERAGE_WINDOW = 2 * RUNNING_AVERAGE_HALF_WIDTH + 1;
+const PHASES = ['baseline', 'adaptation', 'aftereffect'] as const;
+
 /**
  * The one chart students see by default: each reach's whole-path error
  * relative to their own baseline average, so 0 is "your normal reach". It is
  * the cursor's path (the hand's while the cursor was hidden and unrotated),
  * because that is the error the student experienced.
+ *
+ * Each reach is a dot; a thick line in the same colour is the running average
+ * (model.runningAverage), so the trend shows through the scatter. Same entity,
+ * same hue: the mark type, dots versus line, tells them apart. The average has
+ * one column per phase, so the line stops at a phase boundary rather than
+ * sliding across it.
  */
 export function DeviationChart({ points, bands, deviation }: DeviationProps) {
   const rows = useMemo(
-    () => points.map((p, i) => ({ trial: p.trialNumber, value: deviation.values[i], isCatch: p.isCatch, point: p })),
+    () =>
+      points.map((p, i) => {
+        const average = deviation.average[i];
+        return {
+          trial: p.trialNumber,
+          value: deviation.values[i],
+          average,
+          avg_baseline: p.phase === 'baseline' ? average : null,
+          avg_adaptation: p.phase === 'adaptation' ? average : null,
+          avg_aftereffect: p.phase === 'aftereffect' ? average : null,
+          isCatch: p.isCatch,
+          point: p,
+        };
+      }),
     [points, deviation],
   );
   const plotted = rows.map((r) => r.value).filter((v): v is number => v !== null);
@@ -454,7 +485,10 @@ export function DeviationChart({ points, bands, deviation }: DeviationProps) {
   for (let v = Math.ceil(yMin / yStep) * yStep; v <= yMax; v += yStep) yTicks.push(v);
 
   const relative = deviation.baselinePct !== null;
-  const legend: LegendItem[] = [{ key: 'dot', color: VIZ.move, label: 'One reach' }];
+  const legend: LegendItem[] = [
+    { key: 'dot', color: VIZ.move, label: 'One reach' },
+    { key: 'line', color: VIZ.move, label: `Running average of ${AVERAGE_WINDOW} reaches` },
+  ];
   if (points.some((p) => p.isCatch)) legend.push({ key: 'diamond', color: VIZ.catchTrial, label: 'Catch trial (rotation secretly off)' });
 
   return (
@@ -466,13 +500,19 @@ export function DeviationChart({ points, bands, deviation }: DeviationProps) {
           Each dot is one reach: how far the cursor’s path ran to the side of the straight line to the target,{' '}
           {relative ? 'compared with your normal reaches (the 0 line)' : 'where 0 is a straight path'}, as a percentage
           of the distance to the target. Up is counterclockwise, the way the rotation pushed the cursor; down is
-          clockwise.
+          clockwise. The thick line is your running average over {AVERAGE_WINDOW} reaches (catch trials left out),
+          which shows the pattern through the scatter.
         </>
       }
       legend={legend}
-      footnote="Each dot is a single quick movement, so expect some scatter: look for the pattern across several reaches rather than at single dots. In a session this short some people show only a small effect, which is normal."
+      footnote="Each dot is a single quick movement, so expect some scatter: follow the running average rather than single dots. In a session this short some people show only a small effect, which is normal."
     >
-      <div className="viz-plot" style={{ height: 360 }} role="img" aria-label="How far each reach strayed from your normal path, trial by trial, in three phases">
+      <div
+        className="viz-plot"
+        style={{ height: 360 }}
+        role="img"
+        aria-label="How far each reach strayed from your normal path, trial by trial, in three phases, with a running average"
+      >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ ...PLOT_MARGIN, right: 124 }}>
             {renderBands(bands)}
@@ -528,6 +568,13 @@ export function DeviationChart({ points, bands, deviation }: DeviationProps) {
                     color: point.isCatch ? VIZ.catchTrial : VIZ.move,
                   });
                 }
+                if (row.average !== null) {
+                  tooltipRows.push({
+                    value: formatSignedPct(row.average),
+                    // Not "of 5 reaches": at the edges of a phase the window is shorter.
+                    label: point.isCatch ? 'running average at this reach (catch trials left out)' : 'running average at this reach',
+                  });
+                }
                 tooltipRows.push({ value: formatSignedDeg(point.rotationDeg, 2), label: 'cursor rotation on this reach' });
                 const note =
                   value === null
@@ -544,13 +591,28 @@ export function DeviationChart({ points, bands, deviation }: DeviationProps) {
                 );
               }}
             />
+            {/* The running average, one line per phase, drawn first so the reach dots sit on top of it. */}
+            {PHASES.map((phase) => (
+              <Line
+                key={`average-${phase}`}
+                className="running-average"
+                dataKey={`avg_${phase}`}
+                type="linear"
+                stroke={VIZ.move}
+                strokeWidth={3}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                dot={false}
+                activeDot={false}
+                connectNulls
+                isAnimationActive={false}
+              />
+            ))}
+            {/* The reaches themselves: dots only. Joining them would draw a zig-zag that competes with the average. */}
             <Line
               dataKey="value"
               type="linear"
-              stroke={VIZ.move}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
+              stroke="none"
               connectNulls={false}
               isAnimationActive={false}
               dot={makeDot(false, (p) => ((p as { value?: number | null }).value ?? 0) < 0 ? 'below' : 'above')}

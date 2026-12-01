@@ -95,7 +95,7 @@ export function phaseGuide(session: SessionRecord, bands: PhaseBand[], hasBaseli
       happened: hidden('baseline')
         ? 'Nothing was changed. The cursor was hidden while you reached, so you could not correct along the way.'
         : 'Nothing was changed.',
-      lookFor: 'Dots scattered around the 0 line.',
+      lookFor: 'Dots scattered around the 0 line, with the running average close to it.',
       why: hasBaseline
         ? 'These reaches are your baseline: your normal way of moving, habits included. The 0 line is their average, so the rest of the graph shows how far you moved away from your normal.'
         : 'These reaches are your baseline: your normal way of moving, habits included.',
@@ -114,8 +114,8 @@ export function phaseGuide(session: SessionRecord, bands: PhaseBand[], hasBaseli
           : `From trial ${perturbation.first}, the cursor’s movement was rotated ${r.push} from your hand’s, starting at 0° and growing to ${r.size} over ${p.rampReaches} reaches, without warning.`,
       lookFor:
         p.kind === 'sudden'
-          ? `A jump ${r.with} 0 on the first rotated reaches, as the cursor swung off ${r.push}, then the dots drifting back toward 0.`
-          : 'Smaller errors than a sudden change causes: with only a little added each time, the dots tend to stay closer to 0.',
+          ? `A jump ${r.with} 0 on the first rotated reaches, as the cursor swung off ${r.push}, then the running average drifting back toward 0.`
+          : 'Smaller errors than a sudden change causes: with only a little added each time, the running average tends to stay closer to 0.',
       why:
         p.kind === 'sudden'
           ? 'Your brain noticed that the cursor did not go where you meant it to, and adjusted your next movements to shrink that error. That gradual adjustment is adaptation.'
@@ -140,7 +140,7 @@ export function phaseGuide(session: SessionRecord, bands: PhaseBand[], hasBaseli
         ? `From trial ${after.first}, the rotation was removed for good, again without warning, and the cursor was hidden.`
         : `From trial ${after.first}, the rotation was removed for good, without warning. The cursor stayed visible.`,
       lookFor: hidden('aftereffect')
-        ? `Dots ${r.against} 0, especially on the first reaches: your hand still moving as if the rotation were there.`
+        ? `The running average ${r.against} 0, especially at first: your hand still moving as if the rotation were there.`
         : `The first reach or two ${r.against} 0, then a quick return to 0.`,
       why: hidden('aftereffect')
         ? 'What you learned does not switch off the moment its cause is gone. That leftover change is an aftereffect. With the cursor hidden you saw no error to correct, so it can last for several reaches.'

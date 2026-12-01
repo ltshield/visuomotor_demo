@@ -349,6 +349,10 @@ try {
   const chartText = await page.locator('#deviation-chart').evaluate((el) => el.textContent ?? '');
   check('the chart labels the three phases with numbers', /1 · Training \(baseline\)/.test(chartText) && /2 · Perturbation/.test(chartText) && /3 · Aftereffect/.test(chartText));
   check('the chart names its 0 line as the student’s normal reach', /your normal reach/.test(chartText));
+  const averageLines = await page.locator('#deviation-chart .running-average').evaluateAll(
+    (els) => els.filter((el) => ((el.tagName === 'path' ? el : el.querySelector('path'))?.getAttribute('d') ?? '').length > 10).length,
+  );
+  check('the running average is drawn, one line per phase', averageLines === 3, `${averageLines} lines`);
   const cardTexts = await page.locator('.phase-card').allInnerTexts();
   check(
     'three phase cards say what happened, what to look for and why',

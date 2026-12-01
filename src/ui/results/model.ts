@@ -117,6 +117,8 @@ export function trialPoints(session: SessionRecord): TrialPoint[] {
 export interface DeviationSeries {
   /** One value per trial, in trial order: path error minus the baseline average (% of D); null = no value. */
   values: Array<number | null>;
+  /** The running average of `values` at each trial (see `runningAverage`); null where there is none. */
+  average: Array<number | null>;
   /**
    * The participant's average path error over their valid baseline reaches
    * (% of D), which was subtracted; null when no baseline reach had a value,
@@ -136,10 +138,41 @@ export function deviationFromBaseline(points: readonly TrialPoint[]): DeviationS
     .filter((p) => p.phase === 'baseline' && !p.isCatch && p.pathErrorPct !== null)
     .map((p) => p.pathErrorPct as number);
   const baselinePct = baseline.length > 0 ? baseline.reduce((a, b) => a + b, 0) / baseline.length : null;
-  return {
-    baselinePct,
-    values: points.map((p) => (p.pathErrorPct === null ? null : p.pathErrorPct - (baselinePct ?? 0))),
-  };
+  const values = points.map((p) => (p.pathErrorPct === null ? null : p.pathErrorPct - (baselinePct ?? 0)));
+  return { baselinePct, values, average: runningAverage(points, values) };
+}
+
+/** Reaches on EACH side of a reach that its running average spans: 2 gives a window of 5 reaches. */
+export const RUNNING_AVERAGE_HALF_WIDTH = 2;
+
+/**
+ * A centred running average of one value per trial, so a noisy individual
+ * curve shows its trend.
+ *
+ *   - Computed separately within each phase: a window never reaches into the
+ *     next phase, which would smear the sudden jump at the start of the
+ *     perturbation, or the start of the aftereffect, into a gentle slope.
+ *   - Catch trials are left out of every window: they are deliberately
+ *     different reaches and would drag the average for several reaches. The
+ *     average is still given AT a catch trial's position, from its
+ *     neighbours, so the line runs straight past it.
+ *   - Windows are cut short at the edges of a phase; a window with fewer than
+ *     two values gives null.
+ */
+export function runningAverage(
+  points: readonly TrialPoint[],
+  values: ReadonlyArray<number | null>,
+  halfWidth = RUNNING_AVERAGE_HALF_WIDTH,
+): Array<number | null> {
+  return points.map((point, i) => {
+    const window: number[] = [];
+    for (let j = Math.max(0, i - halfWidth); j <= Math.min(points.length - 1, i + halfWidth); j++) {
+      const other = points[j];
+      const value = values[j];
+      if (other.phase === point.phase && !other.isCatch && value !== null && value !== undefined) window.push(value);
+    }
+    return window.length >= 2 ? window.reduce((a, b) => a + b, 0) / window.length : null;
+  });
 }
 
 /** The initial direction error a chart should plot for the chosen path (null = nothing to plot). */

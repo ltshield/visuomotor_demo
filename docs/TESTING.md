@@ -14,7 +14,7 @@ Four layers of checking, and one that still needs a person.
 
 ## Results (30 November 2026)
 
-### Unit tests: 591 passed, 0 failed (22 files)
+### Unit tests: 597 passed, 0 failed (22 files)
 
 | File | Tests | Covers |
 |---|---|---|
@@ -37,21 +37,24 @@ Four layers of checking, and one that still needs a person.
 | `src/ui/classClient.test.ts` | 10 | Every server answer, and a missing server, become a sentence; nothing throws |
 | `src/ui/class/model.test.ts` | 12 | Grouping by exact protocol (never pooled), mean and sample SD, per-student summaries, both measures, chart columns |
 | `src/ui/class/ClassView.test.tsx` | 8 | Invalid code, empty class, counts and means, measure switch, polling with the ETag, keeping data through a failed refresh, stopping on a site without a server |
-| `src/ui/results/model.test.ts` | 52 | Chart numbers equal the recorded movement; path error of the seen path; deviation from the student's own baseline; aim vs arrival; catch callout |
-| `src/ui/results/ResultsPage.test.tsx` | 65 | The page students see by default: one-sentence reveal, a single chart, the three phase cards (sudden, gradual, Quick Demo and custom protocols), catch-trial note, strategy note, no detailed analysis, downloads and sharing. And the detailed view kept behind its switch: reveal facts, callout, explanations, debrief, tables, path-error chart, speed line, inspector |
+| `src/ui/results/model.test.ts` | 57 | Chart numbers equal the recorded movement; path error of the seen path; deviation from the student's own baseline; the running average (5-reach window, within each phase only, catch trials left out, short windows at phase edges); aim vs arrival; catch callout |
+| `src/ui/results/ResultsPage.test.tsx` | 66 | The page students see by default: one-sentence reveal, a single chart with its running average, the three phase cards (sudden, gradual, Quick Demo and custom protocols), catch-trial note, strategy note, no detailed analysis, downloads and sharing. And the detailed view kept behind its switch: reveal facts, callout, explanations, debrief, tables, path-error chart, speed line, inspector |
 | `src/ui/results/ShareWithClass.test.tsx` | 6 | Opt-in only, never pre-filled, validation, success and error messages, preview of what is sent, no sharing of a second run |
 
 ### Full browser runs
 
-These runs check the simplified results page students now see. All passed every check.
+These runs check the simplified results page students now see. All passed every check. The first three are the latest, after the running average was added (they also check that it is drawn, one line per phase); the last three are from earlier the same day.
 
-| Browser | Link | Viewport | Trials | Class share | Checks | Worst aimed vs recorded initial direction | Worst path-error difference |
-|---|---|---|---|---|---|---|---|
-| Chrome 157 | Sudden (`?c=k7m2`) | 1366 × 768 | 40 | no | 88 / 88 | 0.54° | 0.20 wu |
-| Chrome 157 | Sudden (`?c=k7m2`), via `npm run preview:class` | 1366 × 768 | 40 | yes | 96 / 96 | 0.54° | 0.20 wu |
-| Edge 158 | Gradual (`?c=p4x9`) | 1366 × 768 | 40 | no | 89 / 89 | 0.48° | 0.10 wu |
-| Edge 158 | Quick Demo (`?c=demo`) | 1280 × 600 | 16 | no | 87 / 87 | 0.57° | 0.08 wu |
-| Chrome 157 | Custom (sudden 30°, Quick, visible aftereffect, no catch) | 1366 × 768 | 16 | no | 90 / 90 | 0.45° | 0.08 wu |
+| Browser | Link | Viewport | Trials | Class share | Checks |
+|---|---|---|---|---|---|
+| Chrome 157 | Sudden (`?c=k7m2`) | 1366 × 768 | 40 | no | 89 / 89 |
+| Chrome 157 | Gradual (`?c=p4x9`) | 1366 × 768 | 40 | no | 90 / 90 |
+| Edge 158 | Quick Demo (`?c=demo`) | 1280 × 600 | 16 | no | 88 / 88 |
+| Chrome 157 | Sudden (`?c=k7m2`), via `npm run preview:class` | 1366 × 768 | 40 | yes | 96 / 96 |
+| Edge 158 | Gradual (`?c=p4x9`) | 1366 × 768 | 40 | no | 89 / 89 |
+| Chrome 157 | Custom (sudden 30°, Quick, visible aftereffect, no catch) | 1366 × 768 | 16 | no | 90 / 90 |
+
+In every run the recorded initial direction matched the direction the simulated participant aimed in to within 0.6°, and the whole-path error of each straight reach matched its geometry to within 0.2 wu.
 
 On 17 November, before the results page was simplified, the same runs plus a General link at 1920 × 1080 also passed (509 checks), all of them sharing to a local D1 database.
 
@@ -59,7 +62,7 @@ In the gradual runs the rotation applied on the first eight rotated reaches was 
 
 The class-data API was also checked directly against the same local runtime: storing and replacing a session, an empty class, the 304 answer, invalid codes, malformed and oversized bodies, wrong methods, and the app's own pages at `/instructor` and `/class/<CODE>`. A database created from the earlier schema gained the new column automatically on first use.
 
-Each run opens the built site, checks that the welcome screen reveals nothing, completes the practice and every recorded trial, makes **one reach deliberately slowly** (checking that "Too slow" appears exactly after the reaches recorded as too slow), releases the mouse once mid-reach and resumes, answers the reflection questions, checks the results page (a single chart with the three phases labelled, one marker per analysed reach, a card per phase saying what happened, what to look for and why, the catch trials named, the strategy note, a working tooltip, and none of the detailed analysis), downloads all three files, and compares the downloaded metrics with the directions the simulated participant actually aimed in, including the whole-path error of each straight reach. With `--class`, it then shares the session from the results page and checks it on the class view in both measures.
+Each run opens the built site, checks that the welcome screen reveals nothing, completes the practice and every recorded trial, makes **one reach deliberately slowly** (checking that "Too slow" appears exactly after the reaches recorded as too slow), releases the mouse once mid-reach and resumes, answers the reflection questions, checks the results page (a single chart with the three phases labelled, one marker per analysed reach, a running average drawn in each phase, a card per phase saying what happened, what to look for and why, the catch trials named, the strategy note, a working tooltip, and none of the detailed analysis), downloads all three files, and compares the downloaded metrics with the directions the simulated participant actually aimed in, including the whole-path error of each straight reach. With `--class`, it then shares the session from the results page and checks it on the class view in both measures.
 
 **What these runs establish.** In real Chrome and Edge: Pointer Lock, trusted input, the trial engine, recording, analysis, results page and downloads agree with one another; the condition is not shown before the reveal; the speed note follows the recorded movement time; sharing works end to end through Cloudflare's runtime and D1.
 
