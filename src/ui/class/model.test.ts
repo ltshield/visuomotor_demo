@@ -12,21 +12,21 @@ const PHASE_OF = (i: number): WirePhase => (i < 8 ? 'baseline' : i < 32 ? 'adapt
 const IS_CATCH = (i: number) => i === 19 || i === 27;
 
 /**
- * A 40-reach session whose initial direction error on reach i is err(i)
- * (null = not analysed). Its path error is always twice that, so tests can
- * tell which measure a number came from.
+ * A 40-reach session whose path error on reach i is value(i) (null = not
+ * analysed). Its initial direction is always twice that, so tests can tell that
+ * every number comes from the path error.
  */
-function session(presetId: string, err: (i: number) => number | null, trialCount = 40): ClassSession {
+function session(presetId: string, value: (i: number) => number | null, trialCount = 40): ClassSession {
   const trials: WireTrial[] = Array.from({ length: trialCount }, (_, i) => {
-    const value = err(i);
+    const v = value(i);
     return {
       i,
       phase: PHASE_OF(i),
       catch: IS_CATCH(i),
       rot: PHASE_OF(i) === 'adaptation' && !IS_CATCH(i) ? 45 : 0,
-      err: value,
-      pe: value === null ? null : value * 2,
-      valid: value !== null,
+      err: v === null ? null : v * 2,
+      pe: v,
+      valid: v !== null,
     };
   });
   return { presetId, rotationDeg: 45, trialTier: 'standard', consciousAdjustment: null, trials };
@@ -116,31 +116,23 @@ describe('buildClassModel', () => {
   });
 });
 
-describe('the measure shown', () => {
-  it('uses the initial direction by default and the path error when asked, everywhere', () => {
-    const sessions = [session(SUDDEN_45_V5.id, (i) => (i === 19 ? -10 : i === 32 ? -6 : 1))];
-    const byDirection = buildClassModel(sessions).views[0];
-    const byPath = buildClassModel(sessions, 'pe').views[0];
-    expect(byDirection.metric).toBe('err');
-    expect(byPath.metric).toBe('pe');
-    expect(byDirection.series[0].perTrial[0].mean).toBe(1);
-    expect(byPath.series[0].perTrial[0].mean).toBe(2);
-    expect(byPath.series[0].firstAftereffect.mean).toBe(-12);
-    expect(byPath.series[0].baseline.mean).toBe(2);
-    expect(chartRows(byPath)[0].sudden_0).toBe(2);
+describe('the measure shown: path error, everywhere', () => {
+  it('uses the path error for the means, the summaries and the lines', () => {
+    const view = buildClassModel([session(SUDDEN_45_V5.id, (i) => (i === 19 ? -10 : i === 32 ? -6 : 1))]).views[0];
+    expect(view.series[0].perTrial[0].mean).toBe(1);
+    expect(view.series[0].firstAftereffect.mean).toBe(-6);
+    expect(view.series[0].baseline.mean).toBe(1);
+    expect(chartRows(view)[0].sudden_0).toBe(1);
   });
 
   it('treats a reach with no path error as missing, even when its direction is known', () => {
     const s = session(GRADUAL_45_V5.id, constant(4));
     s.trials[2] = { ...s.trials[2], pe: null };
-    expect(valueOf(s.trials[2], 'pe')).toBeNull();
-    expect(valueOf(s.trials[2], 'err')).toBe(4);
-    expect(buildClassModel([s], 'pe').views[0].series[1].perTrial[2].n).toBe(0);
-    // An invalid reach has no value in either measure.
-    expect(valueOf({ ...s.trials[3], valid: false }, 'pe')).toBeNull();
+    expect(valueOf(s.trials[2])).toBeNull();
+    expect(buildClassModel([s]).views[0].series[1].perTrial[2].n).toBe(0);
+    expect(valueOf({ ...s.trials[3], valid: false })).toBeNull();
   });
 });
-
 describe('chartRows', () => {
   it('has one row per reach with mean, ±1 SD band, n and one column per student', () => {
     const view = buildClassModel([session(SUDDEN_45_V5.id, constant(-10)), session(SUDDEN_45_V5.id, constant(-20))]).views[0];

@@ -7,40 +7,14 @@
  * the copy, and give it a new id (`...-v5`). `presets.test.ts` contains a
  * frozen snapshot that fails if a released preset is altered.
  *
- * VERSIONS
- *   v5 (current)  Same trial rules as v4, new STRUCTURE (instructor feedback):
- *                 the cursor is shown in training and in the aftereffect block
- *                 (textbook washout); catch trials are NO-FEEDBACK PROBES (the
- *                 cursor is hidden for that one reach and the rotation is off),
- *                 placed while the rotation is at full size, so they never
- *                 reveal it; lengths are 40 / 80 / 120 reaches (80 is the
- *                 standard); the gradual rotation ramps over 40 of the 48
- *                 perturbation reaches (about 1.1° per reach) so that it goes
- *                 unnoticed. These are the presets the app runs.
- *   v4 (retired)  As v3, plus PIN AT THE CENTRE: once the cursor is in the
- *                 start circle it stays there (mouse movement no longer moves
- *                 it), and the next target appears after `holdMs` in which the
- *                 mouse moved less than `timing.centerStillWu` in total. The
- *                 habitual pull back toward the centre after the jump home,
- *                 or repositioning the mouse, can no longer push the cursor
- *                 out of the circle, and no reach starts while the hand is
- *                 still moving. 40 reaches; cursor hidden in training and in the
- *                 aftereffect block; catch trials showed the unrotated cursor.
- *   v3 (retired)  As v2, plus a SPEED INSTRUCTION: participants are asked for
- *                 quick, smooth reaches, and a reach whose movement (onset →
- *                 arrival) takes longer than `timing.maxMovementMs` is followed
- *                 by a "Too slow" note. Nothing is discarded. Slow reaches
- *                 leave time to steer the cursor back mid-reach, which hides
- *                 changes in aim; quick ones make adaptation show up in the
- *                 initial direction and on catch trials. Between reaches the
- *                 cursor moved freely and had to stay in the start circle.
- *   v2 (retired)  Reach onto the target and HOLD there until it registers
- *                 (`timing.targetHoldMs`); the cursor then jumps back to the
- *                 centre. No speed instruction.
- *   v1 (retired)  Slice through the target distance; the cursor was steered
- *                 back to the centre by hand.
- * Retired presets are kept below for reference so that files recorded with
- * them stay interpretable. The app does not run them.
+ * VERSIONS (full history in docs/PRESETS.md)
+ *   v5 (current)  80 reaches (40 / 120 for other lengths); cursor shown in
+ *                 training and aftereffect; catch trials are no-feedback probes
+ *                 at full rotation; the gradual ramp spans 40 reaches.
+ *   v4 (retired)  40 reaches; cursor hidden in training and aftereffect; ramp
+ *                 over 8 reaches. Kept because shared class data uses its ids.
+ *   v1–v3         earlier trial rules; removed (every data file carries its
+ *                 own copy of the preset it was recorded with).
  *
  * The two canonical presets share ONE structure, geometry, timing and set of
  * analysis criteria (`STANDARD_*` below) and differ only in `perturbation`.
@@ -195,47 +169,24 @@ export const STANDARD_GEOMETRY: TaskGeometry = {
   inputGain: 1,
 };
 
-/** v1 pacing: no target hold; a half-second pause with the cursor frozen where it crossed. */
-const V1_TIMING: TaskTiming = {
-  holdMs: 400,
-  reachTimeoutMs: 4000,
-  feedbackHoldMs: 500,
-};
-
 /**
- * v2 pacing. A reach registers after 400 ms in the target zone. The time limit
- * is longer than in v1 because it now has to cover steering the cursor onto
- * the target and holding it there, which takes longest on the first rotated
- * reaches. The pause is shorter because it only has to show the target's
- * confirmation pulse before the cursor jumps back to the centre.
+ * The trial rules (unchanged since v4):
+ *   - a reach registers after 400 ms in the target zone (`targetHoldMs`, from v2);
+ *   - a movement (onset → arrival) longer than 500 ms is flagged too slow
+ *     (`maxMovementMs`, from v3; 500 ms is an unhurried flick with a mouse);
+ *   - between reaches the cursor is pinned to the centre, and the next target
+ *     appears once the mouse has moved less than 3 wu in total for `holdMs`
+ *     (`centerStillWu`, from v4: a resting hand's tremor mostly cancels out);
+ *   - 6 s to register a reach, then a 300 ms confirmation pulse.
  */
-const V2_TIMING: TaskTiming = {
+export const STANDARD_TIMING: TaskTiming = {
   holdMs: 400,
   targetHoldMs: 400,
   reachTimeoutMs: 6000,
   feedbackHoldMs: 300,
-};
-
-/**
- * v3 pacing: v2 plus the speed instruction. 500 ms from movement onset to
- * arrival (222 units) is an unhurried flick with a mouse; reaches that take
- * longer are slow enough to be steered.
- */
-const V3_TIMING: TaskTiming = {
-  ...V2_TIMING,
   maxMovementMs: 500,
-};
-
-/**
- * v4 pacing: v3 plus the cursor pinned at the centre between reaches. 3 wu of
- * net mouse travel tolerates a resting hand's tremor (it mostly cancels out)
- * but not a real movement, so the target appears only once the hand is still.
- */
-export const STANDARD_TIMING: TaskTiming = {
-  ...V3_TIMING,
   centerStillWu: 3,
 };
-
 export const STANDARD_CRITERIA: MovementCriteria = {
   onsetFraction: 0.05,
   initialDirectionFraction: 0.25,
@@ -355,7 +306,7 @@ export const CANONICAL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V5, GRADUAL
 export const ALL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V5, GRADUAL_45_V5, QUICK_DEMO_45_V5];
 
 // ---------------------------------------------------------------------------
-// Retired presets (v4, v3, v2, v1) — reference only; never run or assigned
+// Retired presets (v4) — never run or assigned; kept because shared class data uses their ids
 // ---------------------------------------------------------------------------
 
 export const SUDDEN_45_V4: PresetConfig = {
@@ -403,148 +354,12 @@ export const QUICK_DEMO_45_V4: PresetConfig = {
   criteria: STANDARD_CRITERIA,
 };
 
-export const SUDDEN_45_V3: PresetConfig = {
-  id: 'rotation-sudden-45-v3',
-  version: 3,
-  kind: 'canonical',
-  label: 'Sudden 45° rotation (v3, retired)',
-  description:
-    'Retired. As v4, except that between reaches the cursor moved freely and had to be kept inside the start circle.',
-  structure: STANDARD_STRUCTURE,
-  perturbation: { kind: 'sudden', angleDeg: 45 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V3_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
-export const GRADUAL_45_V3: PresetConfig = {
-  id: 'rotation-gradual-45-v3',
-  version: 3,
-  kind: 'canonical',
-  label: 'Gradual 0°→45° rotation (v3, retired)',
-  description:
-    'Retired. As v4, except that between reaches the cursor moved freely and had to be kept inside the start circle.',
-  structure: STANDARD_STRUCTURE,
-  perturbation: { kind: 'gradual', startDeg: 0, endDeg: 45, rampReaches: 8 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V3_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
-export const QUICK_DEMO_45_V3: PresetConfig = {
-  id: 'rotation-quickdemo-45-v3',
-  version: 3,
-  kind: 'demo',
-  label: 'Quick Demo (v3, retired)',
-  description: 'Retired. The 16-reach demo under the v3 rules: speed instruction, cursor free between reaches.',
-  structure: QUICK_STRUCTURE,
-  perturbation: { kind: 'sudden', angleDeg: 45 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V3_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
-export const SUDDEN_45_V2: PresetConfig = {
-  id: 'rotation-sudden-45-v2',
-  version: 2,
-  kind: 'canonical',
-  label: 'Sudden 45° rotation (v2, retired)',
-  description:
-    'Retired. As v3, except that there was no speed instruction: reaches could be as slow as the participant liked.',
-  structure: STANDARD_STRUCTURE,
-  perturbation: { kind: 'sudden', angleDeg: 45 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V2_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
-export const GRADUAL_45_V2: PresetConfig = {
-  id: 'rotation-gradual-45-v2',
-  version: 2,
-  kind: 'canonical',
-  label: 'Gradual 0°→45° rotation (v2, retired)',
-  description:
-    'Retired. As v3, except that there was no speed instruction: reaches could be as slow as the participant liked.',
-  structure: STANDARD_STRUCTURE,
-  perturbation: { kind: 'gradual', startDeg: 0, endDeg: 45, rampReaches: 8 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V2_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
-export const QUICK_DEMO_45_V2: PresetConfig = {
-  id: 'rotation-quickdemo-45-v2',
-  version: 2,
-  kind: 'demo',
-  label: 'Quick Demo (v2, retired)',
-  description: 'Retired. The 16-reach demo under the v2 rules, with no speed instruction.',
-  structure: QUICK_STRUCTURE,
-  perturbation: { kind: 'sudden', angleDeg: 45 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V2_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
-export const SUDDEN_45_V1: PresetConfig = {
-  id: 'rotation-sudden-45-v1',
-  version: 1,
-  kind: 'canonical',
-  label: 'Sudden 45° rotation (v1, retired)',
-  description:
-    'Retired. As v2, except that a reach ended the instant the hand crossed the target distance, and the cursor was then steered back to the center by hand.',
-  structure: STANDARD_STRUCTURE,
-  perturbation: { kind: 'sudden', angleDeg: 45 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V1_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
-export const GRADUAL_45_V1: PresetConfig = {
-  id: 'rotation-gradual-45-v1',
-  version: 1,
-  kind: 'canonical',
-  label: 'Gradual 0°→45° rotation (v1, retired)',
-  description:
-    'Retired. As v2, except that a reach ended the instant the hand crossed the target distance, and the cursor was then steered back to the center by hand.',
-  structure: STANDARD_STRUCTURE,
-  perturbation: { kind: 'gradual', startDeg: 0, endDeg: 45, rampReaches: 8 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V1_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
-export const QUICK_DEMO_45_V1: PresetConfig = {
-  id: 'rotation-quickdemo-45-v1',
-  version: 1,
-  kind: 'demo',
-  label: 'Quick Demo (v1, retired)',
-  description: 'Retired. The 16-reach demo under the v1 trial rules.',
-  structure: QUICK_STRUCTURE,
-  perturbation: { kind: 'sudden', angleDeg: 45 },
-  geometry: STANDARD_GEOMETRY,
-  timing: V1_TIMING,
-  criteria: STANDARD_CRITERIA,
-};
-
 /**
  * Presets that were released and then superseded. Their ids are never reused
  * and the app never assigns them; they stay here so that data files recorded
  * with them can be read against the definition they were made with.
  */
-export const RETIRED_PRESETS: readonly PresetConfig[] = [
-  SUDDEN_45_V4,
-  GRADUAL_45_V4,
-  QUICK_DEMO_45_V4,
-  SUDDEN_45_V3,
-  GRADUAL_45_V3,
-  QUICK_DEMO_45_V3,
-  SUDDEN_45_V2,
-  GRADUAL_45_V2,
-  QUICK_DEMO_45_V2,
-  SUDDEN_45_V1,
-  GRADUAL_45_V1,
-  QUICK_DEMO_45_V1,
-];
+export const RETIRED_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V4, GRADUAL_45_V4, QUICK_DEMO_45_V4];
 
 // ---------------------------------------------------------------------------
 // Lookups and derived values

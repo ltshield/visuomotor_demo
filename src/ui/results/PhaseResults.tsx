@@ -4,8 +4,7 @@
  * reach (the standard way to plot adaptation; no baseline is subtracted), split into
  * the task's three phases, and for each phase what happened, what to look for
  * and why. It is a short learning exercise, so it explains three ideas
- * (baseline, adaptation, aftereffect) and nothing else. The detailed analysis
- * is still available on the results page behind its `detailed` switch.
+ * (baseline, adaptation, aftereffect) and nothing else.
  *
  * WORDING (as for the old debrief): describe what was done and how to read the
  * chart; never promise that adaptation or an aftereffect occurred. All trial
@@ -78,7 +77,7 @@ export function revealSentence(preset: PresetConfig): string {
 }
 
 /** The three phases of this session's protocol, in order, with everything the chart and cards say about them. */
-export function phaseGuide(session: SessionRecord, bands: PhaseBand[], hasBaseline: boolean): PhaseGuide[] {
+export function phaseGuide(session: SessionRecord, bands: PhaseBand[]): PhaseGuide[] {
   const { preset } = session;
   const p = preset.perturbation;
   const r = rotationOf(preset);
@@ -106,12 +105,8 @@ export function phaseGuide(session: SessionRecord, bands: PhaseBand[], hasBaseli
       happened: hidden('baseline')
         ? 'Nothing was changed. The cursor was hidden while you reached, so you could not correct along the way.'
         : 'Nothing was changed.',
-      lookFor: hasBaseline
-        ? 'Dots scattered around the 0 line, with the running average close to it.'
-        : 'Dots close to the 0 line (a straight path), with the running average near it.',
-      why: hasBaseline
-        ? 'These reaches are your baseline: your normal way of moving, habits included. The 0 line is their average, so the rest of the graph shows how far you moved away from your normal.'
-        : 'These reaches are your baseline: your normal way of moving, habits included. Few people move in a perfectly straight line, so the average may sit a little off 0; compare the later phases with this level.',
+      lookFor: 'Dots close to the 0 line (a straight path), with the running average near it.',
+      why: 'These reaches are your baseline: your normal way of moving, habits included. Few people move in a perfectly straight line, so the average may sit a little off 0; compare the later phases with this level.',
       catchNote: null,
       contrast: null,
     },
@@ -204,7 +199,7 @@ function PhaseCard({ guide }: { guide: PhaseGuide }) {
 
 export function PhaseResults({ session, points, bands }: { session: SessionRecord; points: TrialPoint[]; bands: PhaseBand[] }) {
   const deviation = useMemo(() => deviationFromStraightLine(points), [points]);
-  const guides = useMemo(() => phaseGuide(session, bands, deviation.baselinePct !== null), [session, bands, deviation]);
+  const guides = useMemo(() => phaseGuide(session, bands), [session, bands]);
   // The chart's block labels carry the same numbers and names as the cards below it.
   const chartBands = useMemo(
     () =>

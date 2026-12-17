@@ -373,10 +373,6 @@ try {
     `${cardTexts.length} cards`,
   );
   check('the cards explain baseline, adaptation and aftereffect', /your baseline/.test(cardTexts[0] ?? '') && /is adaptation\./.test(cardTexts[1] ?? '') && /is an aftereffect\./.test(cardTexts[2] ?? ''));
-  const detailedSelectors = ['#direction-error-chart', '#path-error-chart', '.summary-table', '.path-panel', '#trial-inspector', '[data-testid="catch-callout"]', '.results-toolbar'];
-  let detailedShown = 0;
-  for (const selector of detailedSelectors) detailedShown += await page.locator(selector).count();
-  check('none of the detailed analysis is shown to students', detailedShown === 0, `${detailedShown} detailed elements`);
   check('the results page shows a single chart', (await page.locator('.viz-card').count()) === 1);
   const resultsText = await page.locator('body').innerText();
   check('results show no class or population averages', !/class average|population average|other students scored|percentile/i.test(resultsText));

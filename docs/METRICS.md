@@ -30,7 +30,7 @@ Arrival is found by linear interpolation between the two samples that bracket it
 
 Movement **before** the go cue is never included either: while the dot waits at the center (pinned there in v4), any mouse movement, such as pulling the mouse back after the previous reach or repositioning it, is saved in `samples.preReach` and ignored by every metric, and each reach is re-centered on the exact start position when the target appears.
 
-What follows arrival is recorded but **never** included in these metrics: steering the cursor onto the target and holding it there until the reach registers (`settle` rows in the events CSV; drawn separately in the trial inspector). So path length, endpoint error and movement duration do not depend on how long someone took to settle. The center hold before the go cue is not included either, and there is no return movement: after each reach the cursor jumps back to the center.
+What follows arrival is recorded but **never** included in these metrics: steering the cursor onto the target and holding it there until the reach registers (`settle` rows in the events CSV). So path length, endpoint error and movement duration do not depend on how long someone took to settle. The center hold before the go cue is not included either, and there is no return movement: after each reach the cursor jumps back to the center.
 
 A reach that arrived but ran out of time before its hold registered (`outcome: timeout`, `holdCompleted: false`) is still valid and analysed: its outward movement is complete.
 
@@ -85,59 +85,28 @@ A trial's metrics are `null`, with a reason, rather than a misleading number:
 | `interrupted` | The mouse was released or the window lost focus during the reach. Its partial movement is never analysed, even if the hand had arrived. (The trial is then repeated; the repeat is the attempt that counts.) |
 | `too-few-samples` | The outward reach, from the go-cue sample to the first sample at or beyond A, contains fewer than 4 samples (for example one enormous mouse jump), too few to describe a trajectory. |
 
-The recorded samples of such attempts are still saved and can be viewed in the trial inspector. The session summary's `trialsTimedOut` counts only `timeout` here, that is, reaches that never arrived.
+The recorded samples of such attempts are still saved in the file. The session summary's `trialsTimedOut` counts only `timeout` here, that is, reaches that never arrived.
 
 ## What the student's results page shows
 
-By default the results page shows **one** measure: each reach's **path error** (next section) **minus the student's own baseline average**, so the chart's 0 line is "your normal reach":
-
-```
-deviation(trial) = pathError(trial) − mean(pathError over the valid baseline reaches)
-```
-
-Subtracting the baseline removes habitual curvature (many mice arc one way on some directions), so the aftereffect can be read directly against the 0 line. If no baseline reach has a value, nothing is subtracted and 0 means a straight path. The baseline average is not saved in the files; it is computed from them (`deviationFromBaseline` in `src/ui/results/model.ts`).
-
-The chart draws each reach as a dot and adds a **running average** (`runningAverage`, same file) so the trend shows through the scatter:
+One measure: each reach's **path error** (next section), **as measured**: the displayed cursor's deviation from the straight line to the target, so the chart's 0 line is a straight path. No baseline is subtracted; this is the standard way to plot visuomotor adaptation. Each reach is a dot, and a **running average** (`runningAverage` in `src/ui/results/model.ts`) shows the trend through the scatter:
 
 - centred, over up to 5 reaches: the reach itself and two on each side;
-- computed **within each phase only**, so it never blends the end of one phase into the start of the next (which would smear the sudden jump and the start of the aftereffect into slopes); windows are cut short at phase edges;
+- computed **within each phase only**, so it never blends the end of one phase into the start of the next; windows are cut short at phase edges;
 - **catch trials are left out** of every window, since they are deliberately different reaches; the average is still drawn at a catch trial's position, from its neighbours;
 - reaches without a value are skipped, and a window with fewer than two values gives no average.
 
-Everything below is still computed and saved in every file. In the app it appears only in the **detailed** results view, which is switched off for students (see the README).
-
-## Summary values (detailed results view)
-
-Descriptive statistics of **one participant's own** initial hand direction error:
-
-| Row | Trials (standard protocol) |
-|---|---|
-| Baseline reaches | 1–8 |
-| First rotated reaches | the first 4 non-catch adaptation reaches (9–12) |
-| Last rotated reaches | the last 4 non-catch adaptation reaches (29–32) |
-| Catch trial 1, 2 | 20, 28 |
-| First aftereffect reach | 33 |
-| All aftereffect reaches | 33–40 |
-
-Each row gives the mean over the trials that have a valid value, how many did, and the mean rotation applied. "Relative to your baseline" is the row's value minus the baseline mean. These are not inferential statistics, and no data from other people is shown anywhere in the app.
+Every file also carries a descriptive `summary` of the participant's own initial direction errors (baseline, first and last rotated reaches, catch trials, aftereffect; see EXPORT_SCHEMA.md). No data from other people is shown on the results page.
 
 ## Path error (whole-path error of what the participant saw)
 
-The results page (relative to the baseline, above), the detailed view and the class view show a **path error** for every reach: the **cursor's** mean signed lateral deviation, as a **percentage of D**. On reaches made with the cursor hidden (baseline, and the aftereffect block when hidden) the rotation was 0°, so the cursor would have followed the hand exactly, and the hand's value is used.
+The results page and the class view show a **path error** for every reach: the **displayed cursor's** mean signed lateral deviation from the straight line to the target, as a **percentage of D**. On a reach made with the cursor hidden (in v5, only the catch probes) the rotation was 0°, so the cursor would have followed the hand exactly, and the hand's value is used.
 
-Why the cursor and not the hand: once someone has adapted, their **hand** path is meant to run off to the side of the straight line to the target (that is what cancels the rotation). A hand-path "error" would score good adaptation as a large error. The cursor path is the error the participant experienced.
+Why the cursor and not the hand: once someone has adapted, their **hand** path is meant to run off to the side of the straight line (that is what cancels the rotation). A hand-path "error" would score good adaptation as a large error. The cursor path is the error the participant saw and learned from.
 
-How it differs from the initial direction error:
+How it differs from the initial direction error (saved in every file and in the class data, but not drawn):
 
 - The **initial direction** is measured a quarter of the way out, before most corrections can act: it shows the participant's *aim*.
-- The **path error** covers the whole outward reach, so it also includes **steering** during the movement.
+- The **path error** covers the whole outward reach, so it also includes **steering** during the movement. Slow movements leave time to steer, which is why students are asked for quick reaches.
 
-Someone who keeps aiming at the target but steers the cursor back mid-reach shows a shrinking path error with little change in initial direction. Slow movements leave a lot of time for steering, so in slow movers the two measures can tell quite different stories. The detailed view's debrief compares the hand's direction at the start and at arrival on the last rotated reaches to make this visible.
-
-Expected shape: about 0% in baseline; a jump in the rotation direction (positive for a +45° rotation) when the rotation appears; a decline as the participant compensates; and negative values on catch trials and in the aftereffect block if compensation carries over.
-
-## Target-aligned plots
-
-To lay reaches to different targets over one another, each path is expressed as (progress, lateral deviation), which is a rotation of the path that puts its target on the axis. Overlay panels draw the target straight up, so a counterclockwise deviation appears to the **left**. The catch-trial plots put progress on the horizontal axis and lateral deviation on the vertical axis, both as a percentage of D.
-
-Aligning removes the target direction but not direction-specific habits or biomechanics. Where reaches to different targets are compared, the page says so.
+Expected shape: about 0% in training; a jump in the rotation direction (positive for a +45° rotation) when the rotation appears; a decline as the participant compensates; and negative values on the catch probes and the first aftereffect reaches if compensation carries over, washing out quickly with the cursor visible.

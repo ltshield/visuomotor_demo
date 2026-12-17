@@ -6,12 +6,9 @@
  * `/class/ALL` (the everyone view), every session shared at all: each student
  * as a thin line against trial number, with the mean and a ±1 SD band on top,
  * one colour per standard version. The measure is the path error of the
- * cursor, the same idea as the students' own results chart. It asks the server
- * for news every 15 seconds, so curves appear as students share.
- *
- * The initial hand direction is still shared by students and can be drawn
- * here too, but it is switched off: there is no button for it, only the
- * `measure` prop (default 'pe'). Pass measure="err" to bring it back.
+ * displayed cursor, as on the students' own results chart. It asks the server
+ * for news every 15 seconds, so curves appear as students share. (Each reach's
+ * initial direction is shared and stored too, for exporting; it is not drawn.)
  *
  * WHAT THE PAGE MUST NOT DO
  *   - Identify anyone. It has nothing to identify them with: the API returns
@@ -45,7 +42,7 @@ import {
 } from 'recharts';
 import { EVERYONE_CODE, MAX_SESSIONS_PER_CLASS, normalizeClassCode, type ClassResponse } from '../../core/classWire';
 import { fetchClass, type FetchLike } from '../classClient';
-import { formatSignedDeg, formatSignedPct } from '../presetText';
+import { formatSignedPct } from '../presetText';
 import { AXIS_TICK, LegendRow, TooltipCard, VIZ, diamondPoints, type LegendItem } from '../results/chartTheme';
 import { INSTRUCTOR_PATH } from '../route';
 import {
@@ -53,7 +50,6 @@ import {
   bandOfTrial,
   buildClassModel,
   chartRows,
-  type ClassMetric,
   type ClassSeries,
   type ClassViewModel,
   type MeanSd,
@@ -71,59 +67,28 @@ const PLOT_HEIGHT = 440;
 
 const clock = (date: Date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-/** Everything about the page that depends on the measure shown. */
-const MEASURES: Record<
-  ClassMetric,
-  {
-    name: string;
-    unit: string;
-    format: (value: number) => string;
-    /** y-axis tick step. */
-    step: number;
-    title: string;
-    intro: ReactElement;
-    note: string;
-  }
-> = {
-  pe: {
-    name: 'Path error',
-    unit: '%',
-    format: (v) => formatSignedPct(v),
-    step: 10,
-    title: 'Path error on every trial: how far the cursor’s path strayed from the straight line',
-    intro: (
-      <>
-        How far each student’s whole cursor path ran to the side of the straight line to the target, on average, as a
-        percentage of the distance to the target. <strong>0% is a straight path to the target</strong>; positive is
-        counterclockwise, the way the rotation pushed the cursor. It includes steering during the reach, so it is the
-        error students saw. (With the cursor hidden there was no rotation, so the hand’s path is used.) Every thin line
-        is one student.
-      </>
-    ),
-    note: 'Path error of the cursor, in % of the distance to the target; 0% is a straight path to it.',
-  },
-  err: {
-    name: 'Initial direction',
-    unit: '°',
-    format: (v) => formatSignedDeg(v),
-    step: 15,
-    title: 'Initial direction error on every trial',
-    intro: (
-      <>
-        The direction each hand set off in, measured a quarter of the way to the target, before much correction is
-        possible. <strong>0° is straight at the target</strong>; negative is clockwise. Every thin line is one student.
-      </>
-    ),
-    note: 'Initial hand direction; 0° is straight at the target.',
-  },
+/** Everything the page says about its one measure, the path error. */
+const MEASURE = {
+  name: 'Path error',
+  /** y-axis tick step (%). */
+  step: 10,
+  title: 'Path error on every trial: how far the cursor’s path strayed from the straight line',
+  intro: (
+    <>
+      How far each student’s whole cursor path ran to the side of the straight line to the target, on average, as a
+      percentage of the distance to the target. <strong>0% is a straight path to the target</strong>; positive is
+      counterclockwise, the way the rotation pushed the cursor. It includes steering during the reach, so it is the
+      error students saw. (On a catch trial the cursor was hidden and the rotation off, so the hand’s path is used.)
+      Every thin line is one student.
+    </>
+  ),
+  note: 'Path error of the cursor, in % of the distance to the target; 0% is a straight path to it.',
 };
-
-/** "−32.4° ± 8.1°", "−32.4°" (one value), or "no data". */
-function meanText(stats: MeanSd, metric: ClassMetric): string {
+/** "−12.4% ± 8.1%", "−12.4%" (one value), or "no data yet". */
+function meanText(stats: MeanSd): string {
   if (stats.mean === null) return 'no data yet';
-  const { format, unit } = MEASURES[metric];
-  const mean = format(stats.mean);
-  return stats.sd === null ? mean : `${mean} ± ${Math.abs(stats.sd).toFixed(1)}${unit}`;
+  const mean = formatSignedPct(stats.mean);
+  return stats.sd === null ? mean : `${mean} ± ${Math.abs(stats.sd).toFixed(1)}%`;
 }
 
 // ---------------------------------------------------------------------------
@@ -140,7 +105,7 @@ function trialTicks(trialCount: number): number[] {
 function ClassChart({ view }: { view: ClassViewModel }) {
   const rows = useMemo(() => chartRows(view), [view]);
   const shown = view.series.filter((s) => s.sessions.length > 0);
-  const measure = MEASURES[view.metric];
+  const measure = MEASURE;
   const step = measure.step;
 
   // y range: every plotted value and band edge, rounded outward to the tick step, always including 0.
@@ -158,9 +123,9 @@ function ClassChart({ view }: { view: ClassViewModel }) {
         }
       }
     }
-    const limit = view.metric === 'err' ? 180 : 200;
+    const limit = 200;
     return [Math.max(-limit, Math.floor((low - 4) / step) * step), Math.min(limit, Math.ceil((high + 4) / step) * step)] as const;
-  }, [rows, step, view.metric]);
+  }, [rows, step]);
   const yStep = yRange[1] - yRange[0] > 10 * step ? 2 * step : step;
   const yTicks: number[] = [];
   for (let v = Math.ceil(yRange[0] / yStep) * yStep; v <= yRange[1]; v += yStep) yTicks.push(v);
@@ -262,7 +227,7 @@ function ClassChart({ view }: { view: ClassViewModel }) {
           <YAxis
             domain={[yRange[0], yRange[1]]}
             ticks={yTicks}
-            tickFormatter={(v: number) => `${v}${measure.unit}`}
+            tickFormatter={(v: number) => `${v}%`}
             tick={AXIS_TICK}
             tickLine={false}
             axisLine={false}
@@ -297,7 +262,7 @@ function ClassChart({ view }: { view: ClassViewModel }) {
                   rows={shown.map((series) => {
                     const stats = series.perTrial[trial - 1];
                     return {
-                      value: meanText(stats, view.metric),
+                      value: meanText(stats),
                       label: `${series.label}: mean ± SD of ${stats.n}`,
                       color: colorOf(series),
                     };
@@ -365,7 +330,7 @@ function ClassChart({ view }: { view: ClassViewModel }) {
 // ---------------------------------------------------------------------------
 
 function SummaryPanel({ view, total }: { view: ClassViewModel; total: number }) {
-  const cell = (stats: MeanSd) => (stats.mean === null ? '–' : `${meanText(stats, view.metric)}  (n = ${stats.n})`);
+  const cell = (stats: MeanSd) => (stats.mean === null ? '–' : `${meanText(stats)}  (n = ${stats.n})`);
   return (
     <section className="card" data-testid="class-summary">
       <h2>Summary</h2>
@@ -387,7 +352,7 @@ function SummaryPanel({ view, total }: { view: ClassViewModel; total: number }) 
       <table className="data-table class-stats">
         <thead>
           <tr>
-            <th>{MEASURES[view.metric].name}: mean across students (± SD)</th>
+            <th>{MEASURE.name}: mean across students (± SD)</th>
             {view.series.map((series) => (
               <th key={series.key} className="num">
                 {series.label}
@@ -423,10 +388,9 @@ function SummaryPanel({ view, total }: { view: ClassViewModel; total: number }) 
         </tbody>
       </table>
       <p className="viz-footnote">
-        {view.metric === 'pe'
-          ? 'Path error of the cursor in % of the distance to the target; negative is clockwise of the straight line. With the rotation on, a positive error is the rotation still showing; on catch trials and in the aftereffect block a negative one is compensation carried over.'
-          : 'Initial hand direction error in degrees; negative is clockwise of the target.'}{' '}
-        A student with two catch trials counts once (their mean). Reaches that could not be analysed are left out, so n
+        Path error of the cursor in % of the distance to the target; negative is clockwise of the straight line. With
+        the rotation on, a positive error is the rotation still showing; on catch trials and in the aftereffect block a
+        negative one is compensation carried over. A student with two catch trials counts once (their mean). Reaches that could not be analysed are left out, so n
         can be smaller than the number of submissions.
       </p>
       <p className="viz-footnote">
@@ -467,7 +431,7 @@ function TrialMeansTable({ view }: { view: ClassViewModel }) {
                     const stats = series.perTrial[i];
                     return (
                       <td key={series.key} className="num">
-                        {stats.mean === null ? '' : `${meanText(stats, view.metric)} (${stats.n})`}
+                        {stats.mean === null ? '' : `${meanText(stats)} (${stats.n})`}
                       </td>
                     );
                   })}
@@ -491,18 +455,15 @@ interface ClassViewProps {
   /** Injectable for tests. */
   fetchImpl?: FetchLike;
   pollMs?: number;
-  /** Which measure to draw: path error (the default, and the only one offered on screen) or initial direction. */
-  measure?: ClassMetric;
 }
 
-export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }: ClassViewProps) {
+export function ClassView({ code, fetchImpl, pollMs = POLL_MS }: ClassViewProps) {
   const classCode = normalizeClassCode(code);
   const [data, setData] = useState<ClassResponse | null>(null);
   /** When the server last confirmed the state on screen (fresh data, or "nothing has changed"). */
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [problem, setProblem] = useState<{ message: string; at: Date; fatal: boolean } | null>(null);
   const [viewKey, setViewKey] = useState('standard');
-  const metric = measure;
   const [refreshToken, setRefreshToken] = useState(0);
   const etag = useRef<string | null>(null);
   const inFlight = useRef(false);
@@ -547,7 +508,7 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
     };
   }, [classCode, fetchImpl, pollMs, refreshToken]);
 
-  const model = useMemo(() => buildClassModel(data?.sessions ?? [], metric), [data, metric]);
+  const model = useMemo(() => buildClassModel(data?.sessions ?? []), [data]);
 
   if (classCode === null) {
     return (
@@ -651,8 +612,8 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
       )}
 
       <section className="card viz-card">
-        <h2 data-testid="class-chart-title">{MEASURES[metric].title}</h2>
-        <p className="viz-intro">{MEASURES[metric].intro}</p>
+        <h2 data-testid="class-chart-title">{MEASURE.title}</h2>
+        <p className="viz-intro">{MEASURE.intro}</p>
         <LegendRow items={legend} />
         <ClassChart view={view} />
         {view.sessionCount === 0 && (

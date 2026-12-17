@@ -6,7 +6,7 @@ A 10–15 minute browser activity for an undergraduate neuromechanics course. St
 - **Instructors:** the instructor page (`/instructor`) gives the general link (random assignment), direct links to each condition, custom protocols, and a class view for the projector.
 - **No accounts.** Movements are recorded in the browser tab and can be downloaded as JSON and CSV. The only thing that ever leaves the browser is the anonymous class summary a student chooses to share (Cloudflare Pages Functions + D1; optional, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
-> **Status.** 643 unit tests pass, and complete simulated sessions pass in real Chrome, including creating a section code and sharing to a local Cloudflare D1 database. The v2 protocol was piloted with real participants and v4 was tried by the course instructor; the current **v5** protocol (80 reaches, cursor shown in training and aftereffect, no-feedback catch probes, a slow gradual ramp) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
+> **Status.** 534 unit tests pass, and complete simulated sessions pass in real Chrome, including creating a section code and sharing to a local Cloudflare D1 database. The v2 protocol was piloted with real participants and v4 was tried by the course instructor; the current **v5** protocol (80 reaches, cursor shown in training and aftereffect, no-feedback catch probes, a slow gradual ramp) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
 
 ## Start here
 
@@ -17,7 +17,6 @@ A 10–15 minute browser activity for an undergraduate neuromechanics course. St
 | analysing downloaded data | [docs/METRICS.md](docs/METRICS.md), [docs/EXPORT_SCHEMA.md](docs/EXPORT_SCHEMA.md) |
 | changing a protocol | [docs/PRESETS.md](docs/PRESETS.md) |
 | checking what was tested | [docs/TESTING.md](docs/TESTING.md) |
-| planning what comes next | [docs/LIMITATIONS_AND_NEXT_STEPS.md](docs/LIMITATIONS_AND_NEXT_STEPS.md) |
 
 ## Run it locally
 
@@ -58,7 +57,7 @@ Both run 16 training reaches, 48 perturbation slots and 16 aftereffect reaches, 
 
 **Results page (kept short on purpose).** The reveal in one sentence; then **one chart**: how far the displayed cursor's whole path strayed from a straight line on each reach (path error, no baseline subtracted; vertical axis "Deviation of displayed cursor from straight line"), one dot per reach with a running average over 5 reaches (restarting in each phase, catch trials left out), and the task's three phases numbered on it; then one card per phase, **1 Training (baseline) · 2 Perturbation · 3 Aftereffect**, saying what happened, what to look for and why; a one-line note on conscious strategy versus implicit recalibration; downloads; and the optional class share. Only the participant's own data is shown.
 
-The full analysis from earlier versions (catch-trial callout, rotation timeline, initial-direction and path-error charts, tables, path overlays, single-reach inspector, long debrief) is still in the code, switched off: `ResultsPage` takes a `detailed` prop, false by default, and its tests render both versions. Pass `detailed` in `App.tsx` to show it again.
+A longer analysis page (tables, path overlays, a single-reach inspector, a full debrief) was removed to keep the code lean; it can be restored from the git tag `archive/detailed-results`.
 
 **Class views** (for the projector). `/class/ALL` (or just `/class`) shows everyone who has shared; `/class/<CODE>` shows one section, i.e. the students who also typed that section code (optional when sharing; only codes created on the instructor page are accepted). Each session is stored once, so a student in a section appears in both views without being counted twice. One thin line per student, the mean and ±1 SD for each version, catch trials marked, all as path error, refreshing every 15 seconds. Descriptive only, and anonymous by design.
 
@@ -70,25 +69,25 @@ Protocol, trial logic, recording and analysis are plain TypeScript with no brows
 src/
   core/                 DOM-free logic (all unit tested)
     geometry.ts         coordinates, rotation matrix, cursor transformation
-    presets.ts          THE protocol configuration; versioned presets (v5 current, v4–v1 retired)
+    presets.ts          THE protocol configuration; versioned presets (v5 current, v4 retired)
     custom.ts           custom protocols from instructor settings; opaque link codes
     schedule.ts         preset + seed → balanced trial list; gradual ramp
     assignment.ts       random 50/50 assignment, link codes
     engine.ts           trial state machine and movement recorder (hold, arrival, speed, jump home)
     practice.ts         the unrecorded warm-up
     analysis.ts         metrics (initial direction, path error, path measures, timing)
-    record.ts           the saved session record (export schema 2.3.0)
+    record.ts           the saved session record (export schema 2.4.0)
     export.ts           JSON and CSV serialisation
     classWire.ts        class-sharing wire format and its validation (shared with the server)
     classShare.ts       builds the anonymous class summary from a session
     session.ts  rng.ts
   server/
-    classApi.ts         the class-data API: POST /api/submit, GET /api/class/<code> (D1)
+    classApi.ts         the class-data API: POST /api/submit, GET /api/class/<code>, POST /api/classes (D1)
     schema.ts           the D1 schema as the API runs it (= db/schema.sql)
   input/pointerLock.ts  relative mouse input through the Pointer Lock API
   ui/
     Welcome.tsx  TaskScreen.tsx  Reflection.tsx  Instructor.tsx  route.ts  sound.ts  classClient.ts
-    results/            results page, charts (Recharts), SVG path overlays, ShareWithClass
+    results/            results page, its chart (Recharts), the phase cards, ShareWithClass
     class/              the class view and its aggregation model
 functions/api/          Cloudflare Pages Functions routes (thin wrappers around src/server)
 db/schema.sql           the class database schema
@@ -102,10 +101,18 @@ Four rules in `engine.ts` keep the perturbation honest: the hand and cursor are 
 
 ## Built with
 
-React, TypeScript and Vite; Recharts for the charts; SVG for the task workspace and path overlays; Cloudflare Pages Functions and D1 for the optional class sharing; Vitest (with Node's built-in SQLite standing in for D1) for unit tests; `playwright-core` (driving the installed Chrome or Edge) for the browser runs.
+React, TypeScript and Vite; Recharts for the charts; SVG for the task workspace; Cloudflare Pages Functions and D1 for the optional class sharing; Vitest (with Node's built-in SQLite standing in for D1) for unit tests; `playwright-core` (driving the installed Chrome or Edge) for the browser runs.
 
 Developer option: adding `seed=<integer>` to the address (for example `?c=k7m2&seed=42`) fixes the target order, which is useful for testing and demonstrations.
 
-## Known limitations
+## Limitations and next steps
 
-The main ones: the v3 speed instruction has not yet been tried with a physical mouse; the protocol is short, so individuals may show little measurable learning and the clearest picture is the class average; desktop Chrome and Edge only; full results exist only in the open tab; a class code is not a password. Full list and suggested next steps: [docs/LIMITATIONS_AND_NEXT_STEPS.md](docs/LIMITATIONS_AND_NEXT_STEPS.md).
+**Limitations**
+- **v5 has not been tried with a physical mouse.** Do one full session yourself before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist), and check how many reaches the 500 ms speed limit flags in the CSV.
+- **Teaching defaults, not a research design.** Single students are noisy (mouse reaches vary by about ±15° even without a rotation); the class mean is much clearer. Strategy and implicit learning are not separated beyond the one reflection question.
+- **Small, device-dependent movements.** Reaches are about 240 pixels of pointer travel through the operating system's pointer settings, so amplitude and timing differ between computers; direction, which the metrics use, does not.
+- **Desktop Chrome and Edge only;** touch devices are not supported and trackpads give noisy data. The task needs vision and fine mouse control.
+- **Full results live only in the open tab** unless downloaded, and a downloaded file cannot be reopened in the app.
+- **Class sharing is deliberately simple:** anyone who knows a section code can share to it or view it; deleting data is a dashboard or command-line step ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)); 500 sessions per code; only a student's first run can be shared. The class view is descriptive only.
+
+**Possible next steps:** open a saved session file on the results page; a CSV download and a delete button on the class view; keep results across an accidental reload; run `npm run verify` on every push (continuous integration); Firefox and Safari checks. Larger, not started: explicit-strategy measures (aiming reports) and other perturbations (gain change, mirror reversal), which the preset and schedule code are separated to allow.

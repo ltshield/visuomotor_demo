@@ -23,17 +23,10 @@ import { GRADUAL_45_V5, SUDDEN_45_V5, type ProtocolStructure } from '../../core/
 /** Most individual lines drawn per series; the mean and band always use every session. */
 export const MAX_LINES_PER_SERIES = 60;
 
-/**
- * Which number per reach the view shows:
- *   pe   whole-path error of the path the student saw, % of the target distance
- *   err  initial hand direction error, degrees
- */
-export type ClassMetric = 'pe' | 'err';
-
-/** A reach's value for the chosen measure, or null when it has none. */
-export function valueOf(t: WireTrial, metric: ClassMetric): number | null {
+/** A reach's path error (% of the target distance), or null when it has none. */
+export function valueOf(t: WireTrial): number | null {
   if (!t.valid) return null;
-  const v = metric === 'pe' ? t.pe : t.err;
+  const v = t.pe;
   return typeof v === 'number' ? v : null;
 }
 
@@ -64,7 +57,7 @@ export interface ClassSeries {
   /** Position in the fixed colour order (0 = first series colour). */
   colorIndex: number;
   sessions: ClassSession[];
-  /** One entry per trial (index 0 = trial 1): mean ± SD of the chosen measure across sessions. */
+  /** One entry per trial (index 0 = trial 1): mean ± SD of the path error across sessions. */
   perTrial: MeanSd[];
   /** Across sessions: each session's mean error over its valid catch trials. */
   catchError: MeanSd;
@@ -84,8 +77,6 @@ export interface ClassBand {
 /** A selectable view: a set of series that share one protocol structure and may be drawn together. */
 export interface ClassViewModel {
   key: string;
-  /** The measure every number in the view is in. */
-  metric: ClassMetric;
   label: string;
   /** True for the standard sudden-versus-gradual view. */
   standard: boolean;
@@ -113,10 +104,10 @@ const PHASE_LABELS: Record<WirePhase, string> = {
   aftereffect: '3 · Aftereffect',
 };
 
-const validValues = (session: ClassSession, metric: ClassMetric, keep: (t: WireTrial) => boolean): number[] =>
+const validValues = (session: ClassSession, keep: (t: WireTrial) => boolean): number[] =>
   session.trials
     .filter(keep)
-    .map((t) => valueOf(t, metric))
+    .map((t) => valueOf(t))
     .filter((v): v is number => v !== null);
 
 const meanOf = (values: number[]): number | null => (values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : null);
@@ -128,14 +119,13 @@ function buildSeries(
   colorIndex: number,
   sessions: ClassSession[],
   trialCount: number,
-  metric: ClassMetric,
 ): ClassSeries {
   const perTrial: MeanSd[] = [];
   for (let i = 0; i < trialCount; i++) {
     const values: number[] = [];
     for (const s of sessions) {
       const t = s.trials.find((x) => x.i === i);
-      const v = t ? valueOf(t, metric) : null;
+      const v = t ? valueOf(t) : null;
       if (v !== null) values.push(v);
     }
     perTrial.push(meanSd(values));
@@ -152,12 +142,12 @@ function buildSeries(
     colorIndex,
     sessions,
     perTrial,
-    catchError: perSession((s) => meanOf(validValues(s, metric, (t) => t.catch))),
+    catchError: perSession((s) => meanOf(validValues(s, (t) => t.catch))),
     firstAftereffect: perSession((s) => {
       const first = s.trials.find((t) => t.phase === 'aftereffect');
-      return first ? valueOf(first, metric) : null;
+      return first ? valueOf(first) : null;
     }),
-    baseline: perSession((s) => meanOf(validValues(s, metric, (t) => t.phase === 'baseline'))),
+    baseline: perSession((s) => meanOf(validValues(s, (t) => t.phase === 'baseline'))),
   };
 }
 
@@ -193,8 +183,8 @@ function emptyFrame(structure: ProtocolStructure): { trialCount: number; catchTr
   };
 }
 
-/** Group a class's sessions into views, in the chosen measure. Pure. */
-export function buildClassModel(sessions: readonly ClassSession[], metric: ClassMetric = 'err'): ClassModel {
+/** Group a class's sessions into views. Pure. */
+export function buildClassModel(sessions: readonly ClassSession[]): ClassModel {
   const byPreset = new Map<string, ClassSession[]>();
   for (const s of sessions) {
     const list = byPreset.get(s.presetId) ?? [];
@@ -210,12 +200,11 @@ export function buildClassModel(sessions: readonly ClassSession[], metric: Class
   const standardTrials = standardLayout.trialCount || frame.trialCount;
   const standard: ClassViewModel = {
     key: 'standard',
-    metric,
     label: 'Standard versions: sudden and gradual',
     standard: true,
     series: [
-      buildSeries('sudden', SUDDEN_45_V5.id, 'Sudden 45°', 0, sudden, standardTrials, metric),
-      buildSeries('gradual', GRADUAL_45_V5.id, 'Gradual 0°→45°', 1, gradual, standardTrials, metric),
+      buildSeries('sudden', SUDDEN_45_V5.id, 'Sudden 45°', 0, sudden, standardTrials),
+      buildSeries('gradual', GRADUAL_45_V5.id, 'Gradual 0°→45°', 1, gradual, standardTrials),
     ],
     trialCount: standardTrials,
     catchTrials: standardLayout.trialCount > 0 ? standardLayout.catchTrials : frame.catchTrials,
@@ -230,11 +219,10 @@ export function buildClassModel(sessions: readonly ClassSession[], metric: Class
       const layout = layoutOf(list);
       return {
         key: presetId,
-        metric,
         label: presetId,
         standard: false,
         // Always the first series colour: there is only one series in such a view.
-        series: [buildSeries('only', presetId, presetId, 0, list, layout.trialCount, metric)],
+        series: [buildSeries('only', presetId, presetId, 0, list, layout.trialCount)],
         trialCount: layout.trialCount,
         catchTrials: layout.catchTrials,
         bands: layout.bands,
@@ -264,7 +252,7 @@ export function chartRows(view: ClassViewModel): Array<Record<string, number | n
         stats.mean !== null && stats.sd !== null ? [stats.mean - stats.sd, stats.mean + stats.sd] : null;
       series.sessions.slice(0, MAX_LINES_PER_SERIES).forEach((session, k) => {
         const t = session.trials.find((x) => x.i === i);
-        row[`${series.key}_${k}`] = t ? valueOf(t, view.metric) : null;
+        row[`${series.key}_${k}`] = t ? valueOf(t) : null;
       });
     }
     rows.push(row);

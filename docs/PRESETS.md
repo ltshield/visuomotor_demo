@@ -29,7 +29,7 @@ A visitor who opens the site with no code is assigned 50/50 at random between th
 
 **Why v3.** Pilot sessions under v2 showed students reaching slowly. A slow reach leaves time to steer the cursor back while moving, which hides changes in aim. The speed note nudges students to move quickly without discarding anything; the saved data marks each slow reach (`tooSlow`).
 
-Retired presets are kept in `presets.ts` (`RETIRED_PRESETS`) so that files recorded with them can be read against the definition they were made with. The app never runs or assigns them, and their ids are never reused. Sessions shared under v4 stay in the class database and appear on the class view as a separate protocol, never averaged with v5.
+The retired v4 presets stay in `presets.ts` (`RETIRED_PRESETS`) because shared class data uses their ids; v1–v3 were removed, since every data file carries its own copy of the preset it was recorded with. The app never runs or assigns retired presets, and their ids are never reused. Sessions shared under v4 stay in the class database and appear on the class view as a separate protocol, never averaged with v5.
 
 ## Standard structure (both canonical presets, 80 reaches)
 
