@@ -86,10 +86,10 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
             tell which line is yours.
           </p>
           <form className="share-form" onSubmit={share}>
-            <label className="field-label" htmlFor="class-code">
-              Section code (optional: ask your professor, or leave blank)
-            </label>
-            <div className="share-row">
+            <div className="share-code">
+              <label className="field-label" htmlFor="class-code">
+                Section code <span className="muted">(optional)</span>
+              </label>
               <input
                 id="class-code"
                 type="text"
@@ -102,11 +102,19 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
                 autoComplete="off"
                 autoCapitalize="characters"
                 spellCheck={false}
-                aria-describedby="share-status"
+                aria-describedby="share-code-hint share-status"
               />
-              <button type="submit" className="button" disabled={status.kind === 'sending'}>
+              <p className="small muted" id="share-code-hint">
+                Only if your professor gave you one. It adds you to your section’s view as well.
+              </p>
+            </div>
+            <div className="share-action">
+              <button type="submit" className="button primary share-button" disabled={status.kind === 'sending'}>
                 {status.kind === 'sending' ? 'Sharing…' : 'Share anonymously'}
               </button>
+              <p className="small muted" data-testid="share-no-code">
+                No code needed: you will be added to the class view of everyone.
+              </p>
             </div>
           </form>
           <div id="share-status" aria-live="polite">

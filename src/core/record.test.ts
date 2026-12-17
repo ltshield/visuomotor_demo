@@ -1,23 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { assignPreset } from './assignment';
 import { TrialEngine } from './engine';
 import { norm } from './geometry';
 import { GRADUAL_45_V4, SUDDEN_45_V4 } from './presets';
 import { SCHEMA_VERSION, buildSessionRecord, finalAttempts, reachDataOf, withReflection } from './record';
 import { generateSchedule, type TrialSpec } from './schedule';
-import { createSessionPlan, type SessionPlan } from './session';
-import { EngineDriver, engineConfigFor, runScriptedSession, taskResultFrom } from './testUtils';
+import type { SessionPlan } from './session';
+import { EngineDriver, engineConfigFor, runScriptedSession, taskResultFrom, v4PlanFor } from './testUtils';
 
-const now = new Date('2026-11-14T15:30:00.000Z');
-
+/** The record logic is preset-driven; these tests use the well-known 40-reach v4 fixture. */
 function planFor(linkCode: 'k7m2' | 'p4x9', seed = 77): SessionPlan {
-  return createSessionPlan({
-    assignment: assignPreset(linkCode, () => 0),
-    seed,
-    sessionId: 'test-session',
-    previousPresetIds: [],
-    now,
-  });
+  return v4PlanFor(linkCode, seed);
 }
 
 /** A clean scripted session: aim straight at every target. */
@@ -32,8 +24,8 @@ describe('buildSessionRecord: session-level fields', () => {
 
   it('identifies the app, schema, preset and assignment', () => {
     expect(session.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(session.app).toEqual({ name: 'visuomotor-learning-lab', version: '2.3.0' });
-    expect(session.schemaVersion).toBe('2.3.0');
+    expect(session.app).toEqual({ name: 'visuomotor-learning-lab', version: '2.4.0' });
+    expect(session.schemaVersion).toBe('2.4.0');
     expect(session.sessionId).toBe('test-session');
     expect(session.preset).toEqual(SUDDEN_45_V4);
     expect(session.preset.id).toBe('rotation-sudden-45-v4');

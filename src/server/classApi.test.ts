@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { buildClassSubmission } from '../core/classShare';
 import {
   MAX_BODY_BYTES,
+  MAX_TRIALS,
   MAX_SESSIONS_PER_CLASS,
   type ClassResponse,
   type ClassSubmission,
@@ -15,7 +16,7 @@ import {
 } from '../core/classWire';
 import type { TrialSpec } from '../core/schedule';
 import { scriptedSessionRecord } from '../core/testUtils';
-import { ensureSchema, handleClassGet, handleSubmit, methodNotAllowed } from './classApi';
+import { ensureSchema, handleClassGet, handleCreateClass, handleSubmit, methodNotAllowed } from './classApi';
 import { SCHEMA_STATEMENTS } from './schema';
 import { createTestD1, type TestD1 } from './testD1';
 
@@ -69,7 +70,16 @@ function clock(startIso = '2026-11-17T18:00:00.000Z') {
   return () => new Date((t += 1000));
 }
 
+/** Create a section code directly in the database, as an instructor would through POST /api/classes. */
+async function registerClass(db: TestD1, code: string) {
+  await ensureSchema(db);
+  db.sqlite.prepare('INSERT OR IGNORE INTO classes (code, createdAt) VALUES (?, ?)').run(code, '2026-11-01T00:00:00.000Z');
+}
+
+/** Share a session that should be accepted (its section code is created first, as the professor would). */
 async function submitOk(db: TestD1, body: ClassSubmission, now = clock()) {
+  const code = typeof body.classCode === 'string' ? body.classCode.trim().toUpperCase() : '';
+  if (code !== '') await registerClass(db, code);
   const res = await handleSubmit(post(body), { DB: db }, now);
   expect(res.status).toBe(200);
   return (await res.json()) as { ok: true; classCode: string; trials: number; replaced: boolean };
@@ -138,6 +148,7 @@ describe('schema', () => {
     expect(db.rows("SELECT name FROM sqlite_master WHERE type = 'table'")).toHaveLength(0);
     await submitOk(db, submission());
     expect(db.rows<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((r) => r.name)).toEqual([
+      'classes',
       'sessions',
       'trial_errors',
     ]);
@@ -221,6 +232,7 @@ describe('POST /api/submit: stores correctly', () => {
     const db = createTestD1();
     const s = submission() as unknown as { trials: Array<Record<string, unknown>> };
     s.trials = s.trials.map(({ pe: _pe, ...rest }) => rest);
+    await registerClass(db, 'NEURO451');
     const res = await handleSubmit(post(s), { DB: db }, clock());
     expect(res.status).toBe(200);
     expect(db.rows('SELECT COUNT(*) AS n FROM trial_errors WHERE pathErrorPct IS NULL')).toEqual([{ n: 40 }]);
@@ -237,6 +249,7 @@ describe('POST /api/submit: stores correctly', () => {
 
   it('copies only the known fields: extra properties are never stored', async () => {
     const db = createTestD1();
+    await registerClass(db, 'NEURO451');
     const res = await handleSubmit(post({ ...submission(), name: 'Ada Lovelace', email: 'ada@example.edu', userAgent: 'x' }), { DB: db });
     expect(res.status).toBe(200);
     const everything = JSON.stringify([db.rows('SELECT * FROM sessions'), db.rows('SELECT * FROM trial_errors')]);
@@ -260,7 +273,7 @@ describe('POST /api/submit: stores correctly', () => {
     const big = submission({ trialTier: 'extended' }, 2);
     big.trials = Array.from({ length: 64 }, (_, i) => ({ ...big.trials[i % 40], i }));
     await submitOk(db, big);
-    expect(db.statementsRun - before).toBe(5); // one count + delete, delete, insert, insert
+    expect(db.statementsRun - before).toBe(6); // the code check, one count
   });
 });
 
@@ -279,6 +292,7 @@ describe('POST /api/submit: atomic storage and repeats', () => {
   it('a failed replacement leaves the earlier copy intact', async () => {
     const db = createTestD1();
     await submitOk(db, submission({}, 1));
+    await registerClass(db, 'OTHER');
     db.failBatchAfter = 2; // both deletes done, inserts not
     await expectError(await handleSubmit(post(submission({ classCode: 'OTHER' }, 1)), { DB: db }), 500, 'storage_failed');
     expect(db.rows('SELECT classCode FROM sessions')).toEqual([{ classCode: 'NEURO451' }]);
@@ -409,12 +423,12 @@ describe('POST /api/submit: rejects oversized payloads', () => {
       s.trials = Array.from({ length: n }, (_, i) => ({ ...s.trials[i % 40], i }));
       return s;
     };
-    for (const n of [0, 1, 9, 101, 500]) {
+    for (const n of [0, 1, 9, MAX_TRIALS + 1, 500]) {
       const error = await expectError(await handleSubmit(post(withTrials(n)), { DB: db }), 400, 'invalid_trial_count', 'trials');
       expect(error.message).toContain(`this one has ${n}`);
     }
     await submitOk(db, { ...withTrials(10), sessionId: 'aaaaaaaa-0000-4000-8000-000000000010' });
-    await submitOk(db, { ...withTrials(100), sessionId: 'aaaaaaaa-0000-4000-8000-000000000100' });
+    await submitOk(db, { ...withTrials(MAX_TRIALS), sessionId: 'aaaaaaaa-0000-4000-8000-000000000100' });
   });
 });
 
@@ -483,7 +497,7 @@ describe('POST /api/submit: rejects malformed submissions with a structured erro
 describe('GET /api/class/<code>', () => {
   it('an empty or unknown class returns an empty array, not an error', async () => {
     const db = createTestD1();
-    expect(await readClass(db, 'NOBODYYET')).toEqual({ ok: true, classCode: 'NOBODYYET', count: 0, sessions: [], truncated: false });
+    expect(await readClass(db, 'NOBODYYET')).toEqual({ ok: true, classCode: 'NOBODYYET', exists: false, count: 0, sessions: [], truncated: false });
     await submitOk(db, submission());
     expect((await readClass(db, 'ANOTHERCLASS')).sessions).toEqual([]);
   });
@@ -664,23 +678,99 @@ describe('end to end: a real session, shared and read back', () => {
     );
     // The session id here is the scripted fixture's, which is not hex; use a real-looking one.
     const body = { ...sent, sessionId: '3f2b8c1e-7a44-4d0e-9b61-0c5a2e9d7f10' };
-    expect(JSON.stringify(body).length).toBeLessThan(5000); // compact: no trajectories
+    expect(JSON.stringify(body).length).toBeLessThan(10_000); // compact: 80 reaches, no trajectories
 
     const db = createTestD1();
     await submitOk(db, body);
     const [received] = (await readClass(db, 'NEURO451')).sessions;
-    expect(received.presetId).toBe('rotation-sudden-45-v4');
+    expect(received.presetId).toBe('rotation-sudden-45-v5');
     expect(received.trialTier).toBe('standard');
     expect(received.consciousAdjustment).toBe('yes');
     expect(received.trials).toEqual(sent.trials);
     // What the class view will plot is what the student's own results page showed.
     expect(received.trials[0].err).toBeCloseTo(3, 2);
-    expect(received.trials[19]).toMatchObject({ catch: true, rot: 0 });
-    expect(received.trials[19].err).toBeCloseTo(-35, 2);
-    expect(received.trials[32].err).toBeCloseTo(-18, 2);
+    // 80 reaches: the first catch probe is reach 59, the aftereffect starts at reach 65.
+    expect(received.trials[58]).toMatchObject({ catch: true, rot: 0 });
+    expect(received.trials[58].err).toBeCloseTo(-35, 2);
+    expect(received.trials[64].err).toBeCloseTo(-18, 2);
     // The free-text answer never left the browser; the device answer is stored (for cleaning) but not returned.
     expect(JSON.stringify(db.rows('SELECT * FROM sessions'))).not.toMatch(/sideways/);
     expect(db.rows('SELECT device FROM sessions')).toEqual([{ device: 'mouse' }]);
     expect(JSON.stringify(received)).not.toMatch(/mouse/);
+  });
+});
+
+describe('section codes are created by instructors only', () => {
+  const create = (body: unknown, env: Parameters<typeof handleCreateClass>[1], slept: number[] = []) =>
+    handleCreateClass(
+      new Request(`${ORIGIN}/api/classes`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      env,
+      clock(),
+      async (ms) => {
+        slept.push(ms);
+      },
+    );
+
+  it('refuses a share to a code nobody created, says why, and stores nothing', async () => {
+    const db = createTestD1();
+    const error = await expectError(await handleSubmit(post(submission({ classCode: 'neuro415' })), { DB: db }), 404, 'unknown_class_code', 'classCode');
+    expect(error.message).toBe('There is no section with the code NEURO415. Check the code with your professor, or leave it blank to share with everyone.');
+    expect(db.rows<{ n: number }>('SELECT COUNT(*) AS n FROM sessions')[0].n).toBe(0);
+    // Sharing with no code at all still works for anyone.
+    expect((await submitOk(db, submission({ classCode: '' }, 2))).classCode).toBe('');
+  });
+
+  it('keeps codes that were used before codes had to be created', async () => {
+    const db = createTestD1();
+    // A database from before: sessions under a code, and no classes table yet.
+    db.sqlite.exec(SCHEMA_STATEMENTS.slice(0, 3).join(';'));
+    db.sqlite.exec(`INSERT INTO sessions (id, classCode, presetId, rotationDeg, trialTier, submittedAt) VALUES ('old-session-0000000000', 'FRIENDS', 'p', 45, 'standard', '2026-11-20T00:00:00.000Z')`);
+    expect((await submitOk(db, submission({ classCode: '' }, 1))).classCode).toBe('');
+    expect(db.rows('SELECT code, createdAt FROM classes')).toEqual([{ code: 'FRIENDS', createdAt: '2026-11-20T00:00:00.000Z' }]);
+    const res = await handleSubmit(post(submission({ classCode: 'friends' }, 2)), { DB: db });
+    expect(res.status).toBe(200);
+  });
+
+  it('is switched off until an instructor password is configured', async () => {
+    await expectError(await create({ code: 'NEURO451', password: 'x' }, { DB: createTestD1() }), 503, 'no_instructor_key');
+    await expectError(await create({ code: 'NEURO451', password: '' }, { DB: createTestD1(), INSTRUCTOR_KEY: '  ' }), 503, 'no_instructor_key');
+  });
+
+  it('refuses a wrong password, after a pause, and creates nothing', async () => {
+    const db = createTestD1();
+    const slept: number[] = [];
+    for (const password of ['wrong', '', 'correct horse battery stapl', 42]) {
+      await expectError(await create({ code: 'NEURO451', password }, { DB: db, INSTRUCTOR_KEY: 'correct horse battery staple' }, slept), 403, 'wrong_password', 'password');
+    }
+    expect(slept).toEqual([600, 600, 600, 600]);
+    expect(db.statementsRun).toBe(0);
+  });
+
+  it('checks the code: letters and digits only, and never ALL', async () => {
+    const env = { DB: createTestD1(), INSTRUCTOR_KEY: 'pw' };
+    await expectError(await create({ code: 'NEURO 451', password: 'pw' }, env), 400, 'invalid_class_code', 'code');
+    await expectError(await create({ code: 'all', password: 'pw' }, env), 400, 'reserved_class_code', 'code');
+  });
+
+  it('creates a code once (pressing again is harmless), after which students can share with it', async () => {
+    const db = createTestD1();
+    const env = { DB: db, INSTRUCTOR_KEY: 'pw' };
+    const first = await create({ code: 'neuro451', password: 'pw' }, env);
+    expect(await first.json()).toEqual({ ok: true, code: 'NEURO451', created: true });
+    expect(await (await create({ code: 'NEURO451', password: 'pw' }, env)).json()).toEqual({ ok: true, code: 'NEURO451', created: false });
+    const res = await handleSubmit(post(submission({ classCode: 'neuro451' })), { DB: db });
+    expect(res.status).toBe(200);
+  });
+
+  it('the class view says whether a code exists, and creating it changes the version tag', async () => {
+    const db = createTestD1();
+    const before = await handleClassGet(get('NEURO451'), { DB: db }, 'NEURO451');
+    expect(((await before.json()) as ClassResponse).exists).toBe(false);
+    const etag = before.headers.get('etag')!;
+    await create({ code: 'NEURO451', password: 'pw' }, { DB: db, INSTRUCTOR_KEY: 'pw' });
+    const after = await handleClassGet(get('NEURO451', { 'if-none-match': etag }), { DB: db }, 'NEURO451');
+    expect(after.status).toBe(200);
+    expect(((await after.json()) as ClassResponse).exists).toBe(true);
+    expect(((await readClass(db, 'ALL')) as ClassResponse).exists).toBe(true);
   });
 });

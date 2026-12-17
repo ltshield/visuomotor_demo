@@ -440,6 +440,44 @@ interface DeviationProps {
   deviation: DeviationSeries;
 }
 
+/** The vertical axis's name, set to the left of the clockwise / counterclockwise key, one entry per line. */
+export const DEVIATION_AXIS_TITLE = ['Deviation of displayed cursor from straight line', '(as a percentage of distance to target)'];
+
+/**
+ * A vertical axis title of several lines plus the clockwise / counterclockwise
+ * key, read bottom to top, outermost line first. Recharts places it from the
+ * axis's viewBox.
+ */
+function AxisTitle({ viewBox, lines }: { viewBox?: { x: number; y: number; height: number }; lines: string[] }) {
+  if (!viewBox) return null;
+  const all = [...lines, '← clockwise   ·   counterclockwise →'];
+  const cy = viewBox.y + viewBox.height / 2;
+  return (
+    <g className="axis-title">
+      {all.map((line, i) => {
+        const x = viewBox.x + 10 + i * 15;
+        const last = i === all.length - 1;
+        return (
+          <text
+            key={line}
+            x={x}
+            y={cy}
+            transform={`rotate(-90 ${x} ${cy})`}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fill={VIZ.ink2}
+            fontSize={last ? 12 : 11.5}
+            fontWeight={i === 0 && !last ? 600 : 400}
+            style={{ whiteSpace: 'pre' }}
+          >
+            {line}
+          </text>
+        );
+      })}
+    </g>
+  );
+}
+
 /** Reaches in the running average's window, for the words on the chart. */
 const AVERAGE_WINDOW = 2 * RUNNING_AVERAGE_HALF_WIDTH + 1;
 const PHASES = ['baseline', 'adaptation', 'aftereffect'] as const;
@@ -485,21 +523,25 @@ export function DeviationChart({ points, bands, deviation }: DeviationProps) {
   for (let v = Math.ceil(yMin / yStep) * yStep; v <= yMax; v += yStep) yTicks.push(v);
 
   const relative = deviation.baselinePct !== null;
+  const anyHidden = points.some((p) => !p.cursorShown);
   const legend: LegendItem[] = [
     { key: 'dot', color: VIZ.move, label: 'One reach' },
     { key: 'line', color: VIZ.move, label: `Running average of ${AVERAGE_WINDOW} reaches` },
   ];
-  if (points.some((p) => p.isCatch)) legend.push({ key: 'diamond', color: VIZ.catchTrial, label: 'Catch trial (rotation secretly off)' });
+  if (points.some((p) => p.isCatch)) {
+    const hiddenCatch = points.some((p) => p.isCatch && !p.cursorShown);
+    legend.push({ key: 'diamond', color: VIZ.catchTrial, label: hiddenCatch ? 'Catch trial (cursor hidden, rotation off)' : 'Catch trial (rotation secretly off)' });
+  }
 
   return (
     <ChartCard
       id="deviation-chart"
-      title="How far each reach strayed from your normal path"
+      title={relative ? 'How far each reach strayed from your normal path' : 'How far the cursor strayed from a straight line on each reach'}
       intro={
         <>
-          Each dot is one reach: how far the cursor’s path ran to the side of the straight line to the target,{' '}
+          Each dot is one reach: how far the displayed cursor’s path ran to the side of the straight line to the target,{' '}
           {relative ? 'compared with your normal reaches (the 0 line)' : 'where 0 is a straight path'}, as a percentage
-          of the distance to the target. Up is counterclockwise, the way the rotation pushed the cursor; down is
+          of the distance to the target.{anyHidden && ' Where the cursor was hidden, the dot shows where it would have gone.'} Up is counterclockwise, the way the rotation pushed the cursor; down is
           clockwise. The thick line is your running average over {AVERAGE_WINDOW} reaches (catch trials left out),
           which shows the pattern through the scatter.
         </>
@@ -509,9 +551,13 @@ export function DeviationChart({ points, bands, deviation }: DeviationProps) {
     >
       <div
         className="viz-plot"
-        style={{ height: 360 }}
+        style={{ height: 420 }}
         role="img"
-        aria-label="How far each reach strayed from your normal path, trial by trial, in three phases, with a running average"
+        aria-label={
+          relative
+            ? 'How far each reach strayed from your normal path, trial by trial, in three phases, with a running average'
+            : 'Deviation of the displayed cursor from a straight line, trial by trial, in three phases, with a running average'
+        }
       >
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={rows} margin={{ ...PLOT_MARGIN, right: 124 }}>
@@ -534,14 +580,10 @@ export function DeviationChart({ points, bands, deviation }: DeviationProps) {
               tick={AXIS_TICK}
               tickLine={false}
               axisLine={false}
-              width={Y_AXIS_WIDTH}
-              label={{
-                value: '← clockwise   ·   counterclockwise →',
-                angle: -90,
-                position: 'insideLeft',
-                offset: 4,
-                style: { textAnchor: 'middle', fill: VIZ.ink2, fontSize: 12, whiteSpace: 'pre' },
-              }}
+              width={Y_AXIS_WIDTH + 34}
+              label={(props: { viewBox?: { x: number; y: number; height: number } }) => (
+                <AxisTitle viewBox={props.viewBox} lines={relative ? [] : DEVIATION_AXIS_TITLE} />
+              )}
             />
             {/* The reference everything is measured from, named in the margin so it never sits on the data. */}
             <ReferenceLine

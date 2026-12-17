@@ -1105,24 +1105,44 @@ legend,
   margin-bottom: 0.4em;
 }
 
+/* The optional code first, then the share button on its own, so it is clear that sharing works without a code. */
 .share-form {
   margin: 14px 0 6px;
-}
-
-.share-row {
   display: flex;
-  gap: 10px;
-  align-items: center;
-  max-width: 460px;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.share-row input {
+.share-code {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 320px;
+}
+
+.share-code input {
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   text-transform: uppercase;
   min-width: 0;
 }
 
-.share-row .button {
+.share-code p,
+.share-action p {
+  margin: 0;
+}
+
+.share-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.share-button {
+  font-size: 1.05rem;
+  padding: 10px 22px;
   white-space: nowrap;
 }
 
@@ -1293,9 +1313,6 @@ legend,
     text-align: left;
   }
 
-  .share-row {
-    flex-wrap: wrap;
-  }
 }
 
 /* ---------- results: the three phases (the simple student page) ---------- */
@@ -1391,4 +1408,16 @@ legend,
   .phase-guide {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- instructor: creating a section code ---------- */
+.create-class-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.create-class-row input {
+  min-width: 0;
 }

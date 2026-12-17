@@ -16,11 +16,12 @@ import type { ClassSubmission, WireTier, WireTrial } from './classWire';
 import { totalTrials, type PresetConfig } from './presets';
 import { finalAttempts, seenPathErrorPct, type SessionRecord } from './record';
 
-/** The trial-count tier a preset belongs to, judged by its number of reaches (16 / 40 / 64). */
+/** The trial-count tier a preset belongs to, judged by its number of reaches (40 / 80 / 120 since v5; 16 / 40 / 64 before). */
 export function tierOfPreset(preset: PresetConfig): WireTier {
   const n = totalTrials(preset.structure);
-  if (n <= 16) return 'quick';
-  if (n <= 40) return 'standard';
+  if (preset.version < 5) return n <= 16 ? 'quick' : n <= 40 ? 'standard' : 'extended';
+  if (n <= 40) return 'quick';
+  if (n <= 80) return 'standard';
   return 'extended';
 }
 

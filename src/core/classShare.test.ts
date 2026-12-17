@@ -8,13 +8,13 @@ import { parseSubmission } from './classWire';
 import { ALL_PRESETS, GRADUAL_45_V4, QUICK_DEMO_45_V4, SUDDEN_45_V4 } from './presets';
 import { finalAttempts, type SessionRecord } from './record';
 import type { TrialSpec } from './schedule';
-import { scriptedSessionRecord } from './testUtils';
+import { scriptedSessionRecord, scriptedV4SessionRecord, type V4LinkCode } from './testUtils';
 
 const aim = (t: TrialSpec) => (t.phase === 'baseline' ? 3 : t.phase === 'adaptation' ? -35 : -18);
 
 /** A scripted session with a session id of the kind the app really generates. */
-function session(linkCode: string, reflection: SessionRecord['reflection'] = null): SessionRecord {
-  return { ...scriptedSessionRecord(linkCode, aim), sessionId: '6f1c2a9e-3b7d-4c10-9a55-0e2f8d7b6a41', reflection };
+function session(linkCode: V4LinkCode, reflection: SessionRecord['reflection'] = null): SessionRecord {
+  return { ...scriptedV4SessionRecord(linkCode, aim), sessionId: '6f1c2a9e-3b7d-4c10-9a55-0e2f8d7b6a41', reflection };
 }
 
 const NOW = new Date('2026-11-17T18:45:00.000Z');
@@ -85,8 +85,9 @@ describe('buildClassSubmission', () => {
   });
 
   it('is accepted by the server’s checks unchanged (apart from the upper-cased class code)', () => {
-    for (const code of ['k7m2', 'p4x9', 'demo']) {
-      const sub = buildClassSubmission(session(code), ' neuro451 ', NOW);
+    // Today's protocols (80 and 40 reaches) and the old 40-reach one.
+    for (const s of [scriptedSessionRecord('k7m2', aim), scriptedSessionRecord('p4x9', aim), scriptedSessionRecord('demo', aim), session('k7m2')]) {
+      const sub = buildClassSubmission({ ...s, sessionId: '6f1c2a9e-3b7d-4c10-9a55-0e2f8d7b6a41' }, ' neuro451 ', NOW);
       const parsed = parseSubmission(JSON.parse(JSON.stringify(sub)));
       expect(parsed.ok).toBe(true);
       if (parsed.ok) expect(parsed.value).toEqual({ ...sub, classCode: 'NEURO451' });

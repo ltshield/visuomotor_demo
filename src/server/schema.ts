@@ -34,6 +34,10 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
   PRIMARY KEY (sessionId, trialIndex)
 )`,
   `CREATE INDEX IF NOT EXISTS idx_sessions_class ON sessions(classCode)`,
+  `CREATE TABLE IF NOT EXISTS classes (
+  code TEXT PRIMARY KEY,
+  createdAt TEXT NOT NULL
+)`,
 ];
 
 /**

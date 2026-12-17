@@ -11,7 +11,8 @@
  *     baseline, three times in adaptation and once in aftereffect.
  *   - Reproducibility: the same preset and seed always give the same order.
  *   - Catch trials sit in ordinary adaptation slots, apply 0° rotation and do
- *     NOT advance the gradual ramp.
+ *     NOT advance the gradual ramp. In v5 they also hide the cursor for that
+ *     reach (`adaptation.catchFeedback`), so they never reveal the rotation.
  *
  * Key exports: `TrialSpec`, `generateSchedule`, `rotationForPerturbedReach`.
  */
@@ -141,7 +142,8 @@ export function generateSchedule(preset: PresetConfig, seed: number): TrialSpec[
         targetIndex,
         targetAngleDeg: structure.targetAnglesDeg[targetIndex],
         rotationDeg,
-        feedback: spec.feedback,
+        // A v5 catch trial is a no-feedback probe: hidden cursor for that one reach.
+        feedback: isCatch ? (structure.adaptation.catchFeedback ?? spec.feedback) : spec.feedback,
       });
     });
   }

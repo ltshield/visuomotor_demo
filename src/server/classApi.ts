@@ -5,6 +5,11 @@
  *   POST /api/submit          store one anonymous session summary, with a section code or none
  *   GET  /api/class/<code>    return every summary stored for a section code
  *   GET  /api/class/ALL       return every summary shared, whatever its section (the everyone view)
+ *   POST /api/classes         create a section code (instructors: needs the INSTRUCTOR_KEY password)
+ *
+ * Only an instructor creates a section code. A share naming a code that does
+ * not exist is refused with a message, so a typo never starts a stray class;
+ * a share with no code at all (the everyone view only) needs nothing.
  *
  * Each session is stored ONCE, under its section code ('' for none). The
  * everyone view reads them all, so a student who gave a section code appears
@@ -27,7 +32,7 @@
  * arrival) and answers "304 Not Modified" when nothing has changed since the
  * caller's last copy; the full read happens only when there is news.
  *
- * Key exports: `handleSubmit`, `handleClassGet`, `ensureSchema`, `Env`,
+ * Key exports: `handleSubmit`, `handleClassGet`, `handleCreateClass`, `ensureSchema`, `Env`,
  * and the minimal D1 interfaces.
  */
 
@@ -73,6 +78,8 @@ export interface D1DatabaseLike {
 export interface Env {
   /** The D1 binding. Undefined when the site was deployed without one. */
   DB?: D1DatabaseLike;
+  /** The instructor password (a Cloudflare secret) that creating a section code needs. Unset: nobody can create one here. */
+  INSTRUCTOR_KEY?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,7 +136,14 @@ export function ensureSchema(db: D1DatabaseLike): Promise<void> {
   if (!ready) {
     ready = db
       .batch(SCHEMA_STATEMENTS.map((sql) => db.prepare(sql)))
-      .then(() => addMissingColumns(db));
+      .then(() => addMissingColumns(db))
+      // Codes used before codes had to be created stay valid: register them.
+      .then(() =>
+        db
+          .prepare("INSERT OR IGNORE INTO classes (code, createdAt) SELECT classCode, MIN(submittedAt) FROM sessions WHERE classCode <> '' GROUP BY classCode")
+          .run(),
+      )
+      .then(() => undefined);
     schemaReady.set(db, ready);
     // If it failed, forget it so the next request tries again.
     ready.catch(() => schemaReady.delete(db));
@@ -180,9 +194,19 @@ export async function handleSubmit(request: Request, env: Env, now: () => Date =
   try {
     await ensureSchema(db);
 
-    // A section code holds a bounded number of sessions (a re-send of this one does not count).
-    // Sessions without a section are only in the everyone view, which has no such limit on storage.
+    // A section code must have been created by an instructor, and holds a bounded number of sessions
+    // (a re-send of this one does not count). Sessions without a section are only in the everyone
+    // view, which needs no code and has no such limit on storage.
     if (s.classCode !== NO_SECTION) {
+      const known = await db.prepare('SELECT 1 AS known FROM classes WHERE code = ?').bind(s.classCode).first<{ known: number }>();
+      if (!known) {
+        return error(
+          404,
+          'unknown_class_code',
+          `There is no section with the code ${s.classCode}. Check the code with your professor, or leave it blank to share with everyone.`,
+          'classCode',
+        );
+      }
       const others = await db
         .prepare('SELECT COUNT(*) AS n FROM sessions WHERE classCode = ? AND id <> ?')
         .bind(s.classCode, s.sessionId)
@@ -272,16 +296,17 @@ interface TrialRow {
  * receive time. It is a hash of those, so the tag itself does not give out the
  * time anyone shared.
  */
-async function versionTag(classCode: string, total: number, latest: string | null): Promise<string> {
-  const bytes = new TextEncoder().encode(`${classCode}|${total}|${latest ?? ''}`);
+async function versionTag(classCode: string, total: number, latest: string | null, exists: boolean): Promise<string> {
+  const bytes = new TextEncoder().encode(`${classCode}|${total}|${latest ?? ''}|${exists ? 1 : 0}`);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return `"${[...digest.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('')}"`;
 }
 
 /**
- * Return every session stored for a class code. An unknown or empty class is
- * not an error: it returns an empty list, since "nobody has shared yet" is the
- * normal state of a class view before the activity starts.
+ * Return every session stored for a class code. An empty class is not an
+ * error: it returns an empty list, since "nobody has shared yet" is the normal
+ * state of a class view before the activity starts. A code no instructor has
+ * created returns an empty list too, with `exists: false` so the view can say so.
  */
 export async function handleClassGet(request: Request, env: Env, rawCode: string): Promise<Response> {
   const db = env.DB;
@@ -302,12 +327,18 @@ export async function handleClassGet(request: Request, env: Env, rawCode: string
     await ensureSchema(db);
 
     // Cheap question first: has anything changed since the caller last asked?
+    // (Whether the code exists is part of the same one query, so creating it changes the version tag.)
     const state = await db
-      .prepare(`SELECT COUNT(*) AS n, MAX(submittedAt) AS latest FROM sessions WHERE ${where}`)
-      .bind(...params)
-      .first<{ n: number; latest: string | null }>();
+      .prepare(
+        everyone
+          ? 'SELECT COUNT(*) AS n, MAX(submittedAt) AS latest, 1 AS known FROM sessions'
+          : 'SELECT COUNT(*) AS n, MAX(submittedAt) AS latest, (SELECT COUNT(*) FROM classes WHERE code = ?) AS known FROM sessions WHERE classCode = ?',
+      )
+      .bind(...(everyone ? [] : [classCode, classCode]))
+      .first<{ n: number; latest: string | null; known: number }>();
     const total = Number(state?.n ?? 0);
-    const etag = await versionTag(classCode, total, state?.latest ?? null);
+    const exists = Number(state?.known ?? 0) > 0;
+    const etag = await versionTag(classCode, total, state?.latest ?? null, exists);
     if (request.headers.get('if-none-match') === etag) {
       return new Response(null, { status: 304, headers: { etag, 'cache-control': 'no-cache' } });
     }
@@ -354,10 +385,87 @@ export async function handleClassGet(request: Request, env: Env, rawCode: string
     }
 
     const sessions = [...bySession.values()];
-    const body: ClassResponse = { ok: true, classCode, count: sessions.length, sessions, truncated: total > sessions.length };
+    const body: ClassResponse = { ok: true, classCode, exists, count: sessions.length, sessions, truncated: total > sessions.length };
     return json(200, body, { etag, 'cache-control': 'no-cache' });
   } catch (err) {
     console.error('class read failed', err);
     return error(500, 'storage_failed', 'The class server could not read the data. Please try again in a moment.');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/classes — create a section code (instructors only)
+// ---------------------------------------------------------------------------
+
+/** Largest body the create-code route reads: a code and a password. */
+const MAX_CREATE_BODY_BYTES = 2048;
+/** Pause before answering a wrong password, so guessing it by trial is slow. */
+const WRONG_PASSWORD_DELAY_MS = 600;
+
+/** Equal strings, compared by their SHA-256 digests so the time taken does not reveal how much matched. */
+async function samePassword(given: string, expected: string): Promise<boolean> {
+  const digest = async (text: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  const [a, b] = await Promise.all([digest(given), digest(expected)]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+/**
+ * Create a section code. Body: `{ "code": "NEURO451", "password": "…" }`.
+ * The password must equal the INSTRUCTOR_KEY secret. Creating a code that
+ * already exists is not an error (`created: false`), so pressing twice is harmless.
+ *
+ * @param now   clock, injectable for tests
+ * @param sleep pause after a wrong password, injectable for tests
+ */
+export async function handleCreateClass(
+  request: Request,
+  env: Env,
+  now: () => Date = () => new Date(),
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<Response> {
+  const db = env.DB;
+  if (!db) return NOT_CONFIGURED();
+  const key = env.INSTRUCTOR_KEY ?? '';
+  if (key.trim() === '') {
+    return error(
+      503,
+      'no_instructor_key',
+      'Creating section codes has not been set up on this site: no instructor password (INSTRUCTOR_KEY) is configured.',
+    );
+  }
+
+  let body: { code?: unknown; password?: unknown };
+  try {
+    const text = await request.text();
+    if (new TextEncoder().encode(text).length > MAX_CREATE_BODY_BYTES) return error(413, 'payload_too_large', 'The request is too large.');
+    body = JSON.parse(text) as typeof body;
+  } catch {
+    return error(400, 'invalid_json', 'The request body is not valid JSON.');
+  }
+  if (typeof body !== 'object' || body === null) return error(400, 'invalid_body', 'The request body must be a JSON object.');
+
+  if (typeof body.password !== 'string' || !(await samePassword(body.password, key))) {
+    await sleep(WRONG_PASSWORD_DELAY_MS);
+    return error(403, 'wrong_password', 'That instructor password is not right.', 'password');
+  }
+
+  const code = normalizeClassCode(body.code);
+  if (code === null) {
+    return error(400, 'invalid_class_code', 'A section code is 1 to 20 letters and digits, with no spaces or symbols.', 'code');
+  }
+  if (code === EVERYONE_CODE) {
+    return error(400, 'reserved_class_code', `${EVERYONE_CODE} is the name of the view of everyone, so it cannot be a section code.`, 'code');
+  }
+
+  try {
+    await ensureSchema(db);
+    const result = await db.prepare('INSERT OR IGNORE INTO classes (code, createdAt) VALUES (?, ?)').bind(code, now().toISOString()).run();
+    const created = Number(result.meta?.changes ?? 0) > 0;
+    return json(200, { ok: true, code, created });
+  } catch (err) {
+    console.error('create class failed', err);
+    return error(500, 'storage_failed', 'The class server could not save the code. Please try again in a moment.');
   }
 }

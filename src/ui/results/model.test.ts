@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { arrivalRadius } from '../../core/presets';
 import { finalAttempts, type SessionRecord } from '../../core/record';
 import type { TrialSpec } from '../../core/schedule';
-import { scriptedSessionRecord } from '../../core/testUtils';
+import { scriptedV4SessionRecord } from '../../core/testUtils';
 import {
   PROGRESS_LEVELS_PCT,
   RUNNING_AVERAGE_HALF_WIDTH,
@@ -38,9 +38,9 @@ const cosDeg = (d: number) => Math.cos((d * Math.PI) / 180);
 /** Known behaviour: slight baseline bias, strong compensation while rotated, a partial aftereffect. */
 const aim = (t: TrialSpec) => (t.phase === 'baseline' ? 3 : t.phase === 'adaptation' ? -35 : -18);
 
-const sudden = scriptedSessionRecord('k7m2', aim);
-const gradual = scriptedSessionRecord('p4x9', aim);
-const demo = scriptedSessionRecord('demo', aim);
+const sudden = scriptedV4SessionRecord('k7m2', aim);
+const gradual = scriptedV4SessionRecord('p4x9', aim);
+const demo = scriptedV4SessionRecord('demo', aim);
 const D = sudden.preset.geometry.targetDistance;
 /** Where outward paths end, as a fraction of the target distance (the near edge of the target). */
 const ARRIVAL = arrivalRadius(sudden.preset.geometry, sudden.preset.timing) / D;

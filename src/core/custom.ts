@@ -27,14 +27,16 @@
  */
 
 import {
-  GRADUAL_45_V4,
-  QUICK_DEMO_45_V4,
-  QUICK_STRUCTURE,
+  GRADUAL_45_V5,
+  QUICK_DEMO_45_V5,
+  EXTENDED_STRUCTURE_V5,
+  GRADUAL_RAMP_V5,
+  QUICK_STRUCTURE_V5,
   STANDARD_CRITERIA,
   STANDARD_GEOMETRY,
-  STANDARD_STRUCTURE,
+  STANDARD_STRUCTURE_V5,
   STANDARD_TIMING,
-  SUDDEN_45_V4,
+  SUDDEN_45_V5,
   totalTrials,
   validatePreset,
   type FeedbackMode,
@@ -73,7 +75,7 @@ export const DEFAULT_SETTINGS: InstructorSettings = Object.freeze({
   schedule: 'sudden',
   angleDeg: 45,
   tier: 'standard',
-  aftereffect: 'hidden',
+  aftereffect: 'visible',
   catchTrials: true,
 });
 
@@ -86,30 +88,20 @@ export interface TierSpec {
   /** Block sizes, targets and catch slots when catch trials are on. */
   structure: ProtocolStructure;
   /**
-   * Non-catch reaches spanned by a gradual ramp, both ends included. The two
-   * eight-target tiers share the canonical ramp (8), so "Extended" simply adds
-   * reaches at full rotation; Quick has only 7 or 8 rotated reaches, so its
-   * ramp is 4. Every ramp ends before that tier's first catch trial.
+   * Non-catch reaches spanned by a gradual ramp, both ends included: slow
+   * enough (about 1° per reach in Standard and Extended) to go unnoticed, and
+   * every ramp ends before that tier's first catch probe.
    */
   rampReaches: number;
 }
 
 export const TIERS: Readonly<Record<TrialTier, TierSpec>> = Object.freeze({
-  // 4 baseline / 8 adaptation (1 catch) / 4 aftereffect = 16, to four targets.
-  quick: { label: 'Quick', structure: QUICK_STRUCTURE, rampReaches: 4 },
-  // 8 / 24 (2 catch) / 8 = 40: the canonical structure.
-  standard: { label: 'Standard', structure: STANDARD_STRUCTURE, rampReaches: 8 },
-  // 8 / 48 (3 catch at slots 16, 32, 44) / 8 = 64.
-  extended: {
-    label: 'Extended',
-    structure: {
-      targetAnglesDeg: STANDARD_STRUCTURE.targetAnglesDeg,
-      baseline: { trials: 8, feedback: 'hidden' },
-      adaptation: { trials: 48, feedback: 'visible', catchSlots: [16, 32, 44] },
-      aftereffect: { trials: 8, feedback: 'hidden' },
-    },
-    rampReaches: 8,
-  },
+  // 8 / 24 (2 probes) / 8 = 40.
+  quick: { label: 'Quick', structure: QUICK_STRUCTURE_V5, rampReaches: GRADUAL_RAMP_V5.quick },
+  // 16 / 48 (2 probes) / 16 = 80: the canonical structure.
+  standard: { label: 'Standard', structure: STANDARD_STRUCTURE_V5, rampReaches: GRADUAL_RAMP_V5.standard },
+  // 16 / 80 (3 probes) / 24 = 120.
+  extended: { label: 'Extended', structure: EXTENDED_STRUCTURE_V5, rampReaches: GRADUAL_RAMP_V5.extended },
 });
 
 /** Number of recorded reaches in a tier. */
@@ -131,18 +123,18 @@ export interface NamedPreset {
 }
 
 export const NAMED_PRESETS: readonly NamedPreset[] = Object.freeze([
-  { key: 'sudden', name: 'Sudden 45°', preset: SUDDEN_45_V4, settings: DEFAULT_SETTINGS },
+  { key: 'sudden', name: 'Sudden 45°', preset: SUDDEN_45_V5, settings: DEFAULT_SETTINGS },
   {
     key: 'gradual',
     name: 'Gradual 0°→45°',
-    preset: GRADUAL_45_V4,
-    settings: { schedule: 'gradual', angleDeg: 45, tier: 'standard', aftereffect: 'hidden', catchTrials: true },
+    preset: GRADUAL_45_V5,
+    settings: { schedule: 'gradual', angleDeg: 45, tier: 'standard', aftereffect: 'visible', catchTrials: true },
   },
   {
     key: 'quick-demo',
     name: 'Quick Demo',
-    preset: QUICK_DEMO_45_V4,
-    settings: { schedule: 'sudden', angleDeg: 45, tier: 'quick', aftereffect: 'hidden', catchTrials: true },
+    preset: QUICK_DEMO_45_V5,
+    settings: { schedule: 'sudden', angleDeg: 45, tier: 'quick', aftereffect: 'visible', catchTrials: true },
   },
 ]);
 
@@ -165,22 +157,22 @@ export function matchNamedPreset(settings: InstructorSettings): NamedPreset | nu
 // Building a preset from settings
 // ---------------------------------------------------------------------------
 
-/** Trial-rule generation of custom presets: the same rules (target hold, speed instruction, pin at the centre) as the v4 shipped presets. */
-export const CUSTOM_VERSION = 4;
+/** Generation of custom presets: the same trial rules and lengths as the v5 shipped presets. */
+export const CUSTOM_VERSION = 5;
 
 /**
  * Identifier of the custom preset for these settings. Every setting that
  * differs from the standard defaults leaves a mark, so two different custom
  * protocols never share an id and data from them is never pooled:
  *
- *   rotation-<schedule>-<angle>-custom[-quick|-extended][-aevisible][-nocatch]-v4
+ *   rotation-<schedule>-<angle>-custom[-quick|-extended][-aehidden][-nocatch]-v5
  *
  * It always contains "-custom-", which no shipped preset id does.
  */
 export function customPresetId(settings: InstructorSettings): string {
   const parts = ['rotation', settings.schedule, String(settings.angleDeg), 'custom'];
   if (settings.tier !== 'standard') parts.push(settings.tier);
-  if (settings.aftereffect === 'visible') parts.push('aevisible');
+  if (settings.aftereffect === 'hidden') parts.push('aehidden');
   if (!settings.catchTrials) parts.push('nocatch');
   parts.push(`v${CUSTOM_VERSION}`);
   return parts.join('-');
@@ -195,6 +187,7 @@ function structureFor(settings: InstructorSettings): ProtocolStructure {
       trials: base.adaptation.trials,
       feedback: base.adaptation.feedback,
       catchSlots: settings.catchTrials ? [...base.adaptation.catchSlots] : [],
+      catchFeedback: base.adaptation.catchFeedback,
     },
     aftereffect: { trials: base.aftereffect.trials, feedback: settings.aftereffect },
   };
@@ -217,7 +210,7 @@ function describeCustom(settings: InstructorSettings): string {
   return (
     `A custom protocol set up by an instructor: ${rotation}; ${TIERS[settings.tier].label.toLowerCase()} length ` +
     `(${n} reaches: ${structure.baseline.trials} baseline, ${structure.adaptation.trials} adaptation, ${structure.aftereffect.trials} aftereffect); ` +
-    `${catches === 0 ? 'no catch trials' : `${catches} catch trial${catches === 1 ? '' : 's'}`}; ` +
+    `${catches === 0 ? 'no catch trials' : `${catches} no-feedback catch probe${catches === 1 ? '' : 's'}`}; ` +
     `cursor ${settings.aftereffect} during the aftereffect reaches. Not pooled with the standard versions.`
   );
 }

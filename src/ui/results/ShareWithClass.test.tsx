@@ -39,6 +39,10 @@ describe('share with the class', () => {
     expect(codeField().value).toBe('');
     // The code is optional, so the button is ready, but only a press sends anything.
     expect(shareButton().disabled).toBe(false);
+    // The button stands apart from the field and says a code is not needed.
+    expect(shareButton().closest('.share-action')).not.toBeNull();
+    expect(codeField().closest('.share-action')).toBeNull();
+    expect(screen.getByTestId('share-no-code').textContent).toBe('No code needed: you will be added to the class view of everyone.');
     expect(fetchImpl).not.toHaveBeenCalled();
     window.history.replaceState(null, '', '/');
   });

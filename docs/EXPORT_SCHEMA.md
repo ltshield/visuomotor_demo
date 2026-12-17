@@ -8,7 +8,7 @@ The results page offers three downloads. All are produced in the browser from th
 | `…_trials.csv` | One row per attempt, with all metrics. |
 | `…_events.csv` | One row per recorded mouse sample. |
 
-The time in the file name is the session's start time in **UTC**. Schema version: **2.3.0** (`schemaVersion` in the JSON). Missing values are `null` in JSON and empty cells in CSV.
+The time in the file name is the session's start time in **UTC**. Schema version: **2.4.0** (`schemaVersion` in the JSON). Missing values are `null` in JSON and empty cells in CSV.
 
 Units and signs: workspace units (wu), origin at the start, +x right, +y up; degrees, positive = counterclockwise; milliseconds on the browser's monotonic clock (origin = page load). See [METRICS.md](METRICS.md).
 
@@ -22,8 +22,8 @@ Numbers inside sample arrays are rounded to 3 decimals (0.001 wu, 0.001 ms). All
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schemaVersion` | string | Version of this schema: `"2.3.0"`. |
-| `app` | `{name, version}` | The application that produced the file (`visuomotor-learning-lab`, `2.3.0`). |
+| `schemaVersion` | string | Version of this schema: `"2.4.0"`. |
+| `app` | `{name, version}` | The application that produced the file (`visuomotor-learning-lab`, `2.4.0`). |
 | `conventions` | object of strings | Plain-language key to units and signs, so the file can be read on its own: `coordinates`, `angles`, `rotation`, `time`, `lateralDeviation`, `directionError`, `arrival`, `registering`, `speed`, `centering`, `sampleRounding`. |
 | `sessionId` | string | Random label for this run. Not a participant identifier; nothing links two runs. |
 | `createdAtIso` | string | Wall-clock time the session started (Start pressed), ISO 8601, UTC. |
@@ -111,7 +111,7 @@ A trial normally has one attempt. If a reach was interrupted, that attempt is ke
 | `isFinalAttempt` | boolean | The attempt that counts for this trial (the last one recorded). |
 | `phase` | string | `baseline`, `adaptation` or `aftereffect`. |
 | `slotInPhase` | number | 1-based position within the phase. |
-| `isCatch` | boolean | Zero-rotation catch trial within adaptation. |
+| `isCatch` | boolean | Zero-rotation catch trial within adaptation. From v5 the cursor is also hidden on it (a no-feedback probe; `preset.structure.adaptation.catchFeedback` is `"hidden"`, and the trial's `feedback` says so). |
 | `perturbedReachNumber` | number or null | Running count of non-catch adaptation reaches (the ramp counter). |
 | `targetIndex`, `targetAngleDeg`, `targetX`, `targetY` | number | The target. |
 | `configuredRotationDeg` | number | Rotation the schedule called for. |

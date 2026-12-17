@@ -41,17 +41,13 @@ import { getSoundCues } from './sound';
 type Stage = 'practice' | 'ready' | 'experiment';
 type LockState = 'pending' | 'locked' | 'unlocked';
 
-/** On-screen wording. Neutral by design: it never describes what will change or why. */
+/**
+ * On-screen wording. Neutral by design: it never describes what will change or why.
+ * Only two notes exist, both reacting to something the participant just did; the
+ * instructions themselves are on the welcome page.
+ */
 export const TASK_MESSAGES = {
   '': '',
-  'center-first': 'Move the white dot into the ring at the center and hold it still.',
-  'reach-first':
-    'A target lit up. Move the dot straight onto it in one quick, smooth movement, at about the same pace each time, without stopping or adjusting partway. Then hold it there until the target flashes.',
-  center: 'The dot jumps back to the center after every reach and stays there. Keep the mouse still until the next target lights up.',
-  reach: 'Move the dot straight onto the lit target in one quick, smooth movement, at the same pace each time, then hold it there until it flashes.',
-  'hidden-intro':
-    'Next, the dot will disappear while you reach. That is expected: reach out to the lit target anyway, quickly, and hold still until it flashes. The dot comes back afterwards.',
-  'hidden-reach': 'The dot is hidden. Reach out to the lit target anyway in one quick movement, then hold still until it flashes.',
   timeout: 'Time ran out on that reach. Move all the way out to the lit target and hold still there until it flashes.',
   'too-slow': 'Too slow. Make the next reach one quick, smooth movement.',
 } as const;
@@ -169,16 +165,16 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
       setMessageKey(key);
     };
 
-    /** Which instruction fits the practice engine's current state. */
+    /**
+     * What practice shows: the same two notes as the recorded part and nothing
+     * else. Instructions are on the welcome page, read before starting; text
+     * appearing mid-movement cannot be read during a quick reach.
+     */
     const practiceMessage = (view: EngineView): MessageKey => {
       if (view.phase === 'feedback') return shownMessage; // leave the current line up during the pause
       if (view.notice === 'timeout' && view.phase !== 'reach') return 'timeout';
       if (view.notice === 'too-slow') return 'too-slow';
-      const index = view.trialsCompleted;
-      const hidden = practiceTrials[index]?.feedback === 'hidden';
-      if (view.phase === 'reach') return hidden ? 'hidden-reach' : index === 0 ? 'reach-first' : 'reach';
-      if (hidden) return 'hidden-intro';
-      return index === 0 ? 'center-first' : 'center';
+      return '';
     };
 
     const draw = (view: EngineView) => {

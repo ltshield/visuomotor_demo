@@ -25,9 +25,10 @@
  *                                        copies the link the panel generates, and runs that.
  *   --channel chrome|msedge              installed browser to drive (default chrome)
  *   --url http://localhost:4173/         where the built app is served (default: starts `vite preview`)
- *   --class NEURO451                     also share the session with this class code from the results page
- *                                        and check it on the class view. Needs a server with the class API:
- *                                          npx wrangler pages dev dist --d1 DB=classdb   (then --url http://127.0.0.1:8788/)
+ *   --class NEURO451                     also share the session with this section code from the results page
+ *                                        (creating the code first if needed) and check both class views. Needs a
+ *                                        server with the class API: npm run preview:class (then --url http://127.0.0.1:8788/)
+ *   --instructor-key KEY                 the instructor password that server was started with (default local-instructor-key)
  *   --headed                             show the browser window (it will capture your real mouse while focused)
  *   --width 1366 --height 768            viewport size
  *   --out e2e/output                     where screenshots, downloads and the report go
@@ -56,12 +57,12 @@ function option(name, fallback) {
 const flag = (name) => process.argv.includes(`--${name}`);
 
 const LINKS = {
-  general: { query: '', presetIds: ['rotation-sudden-45-v4', 'rotation-gradual-45-v4'], method: 'random-50-50' },
-  sudden: { query: '?c=k7m2', presetIds: ['rotation-sudden-45-v4'], method: 'direct-link' },
-  gradual: { query: '?c=p4x9', presetIds: ['rotation-gradual-45-v4'], method: 'direct-link' },
-  demo: { query: '?c=demo', presetIds: ['rotation-quickdemo-45-v4'], method: 'direct-link' },
+  general: { query: '', presetIds: ['rotation-sudden-45-v5', 'rotation-gradual-45-v5'], method: 'random-50-50' },
+  sudden: { query: '?c=k7m2', presetIds: ['rotation-sudden-45-v5'], method: 'direct-link' },
+  gradual: { query: '?c=p4x9', presetIds: ['rotation-gradual-45-v5'], method: 'direct-link' },
+  demo: { query: '?c=demo', presetIds: ['rotation-quickdemo-45-v5'], method: 'direct-link' },
   // The query for this one is read from the instructor panel at run time.
-  custom: { query: null, presetIds: ['rotation-sudden-30-custom-quick-aevisible-nocatch-v4'], method: 'custom-link' },
+  custom: { query: null, presetIds: ['rotation-sudden-30-custom-quick-nocatch-v5'], method: 'custom-link' },
 };
 
 const linkName = option('link', 'sudden');
@@ -154,7 +155,7 @@ try {
     console.log('Setting up a custom protocol on the instructor panel');
     const { tab } = await openInstructorPanel(server.url + 'instructor');
     await tab.getByLabel('30°', { exact: true }).check();
-    await tab.getByLabel('Quick (16 trials)', { exact: true }).check();
+    await tab.getByLabel('Quick (40 trials)', { exact: true }).check();
     await tab.getByLabel('Visible cursor', { exact: true }).check();
     await tab.getByLabel('Catch trials', { exact: true }).uncheck();
     const customUrl = await linkValue(tab, 'Custom link');
@@ -359,7 +360,7 @@ try {
   check('the deviation chart is drawn', (await page.locator('#deviation-chart svg.recharts-surface').count()) === 1);
   const chartText = await page.locator('#deviation-chart').evaluate((el) => el.textContent ?? '');
   check('the chart labels the three phases with numbers', /1 · Training \(baseline\)/.test(chartText) && /2 · Perturbation/.test(chartText) && /3 · Aftereffect/.test(chartText));
-  check('the chart names its 0 line as the student’s normal reach', /your normal reach/.test(chartText));
+  check('the chart shows deviation from a straight line (no baseline subtracted)', /How far the cursor strayed from a straight line/.test(chartText) && /a straight path/.test(chartText) && !/your normal reach/.test(chartText));
   const averageLines = await page.locator('#deviation-chart .running-average').evaluateAll(
     (els) => els.filter((el) => ((el.tagName === 'path' ? el : el.querySelector('path'))?.getAttribute('d') ?? '').length > 10).length,
   );
@@ -388,7 +389,7 @@ try {
     check('no catch-trial note when catch trials are switched off', catchNoteCount === 0);
     check('the results page labels the session as a custom protocol', /Custom protocol: set up by your instructor/.test(resultsText) && /^Custom: /.test(revealed));
   } else {
-    check('the perturbation card explains the catch trials', /the rotation was secretly switched off for one reach/.test(catchNoteText), catchNoteText.slice(0, 40));
+    check('the perturbation card explains the catch probes', /the cursor was hidden and the rotation secretly switched off for one reach/.test(catchNoteText), catchNoteText.slice(0, 60));
     check('a standard session carries no custom label', !/Custom protocol/.test(resultsText));
   }
   const answerText = await page.getByTestId('strategy-answer').innerText();
@@ -403,7 +404,7 @@ try {
   await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.5);
   await sleep(200);
   const tooltipText = (await page.locator('.viz-tooltip').count()) > 0 ? await page.locator('.viz-tooltip').innerText() : '';
-  check('hovering the chart shows the reach in a tooltip', /compared with your normal reach/.test(tooltipText), tooltipText.split('\n')[0] ?? '');
+  check('hovering the chart shows the reach in a tooltip', /from a straight path/.test(tooltipText), tooltipText.split('\n')[0] ?? '');
   await page.screenshot({ path: path.join(outDir, '07-results-tooltip.png') });
   await page.mouse.move(5, 5);
 
@@ -455,15 +456,15 @@ try {
     return Math.hypot(t.samples.reach.cursorX[n] - t.targetX, t.samples.reach.cursorY[n] - t.targetY) <= session.preset.geometry.targetRadius;
   }));
   check('no movement is recorded after a reach (the dot jumps home)', session.trials.every((t) => t.samples.postReach.tMs.length === 0));
-  check('schema and app are version 2.3', session.schemaVersion === '2.3.0' && session.app.version === '2.3.0');
+  check('schema and app are version 2.4', session.schemaVersion === '2.4.0' && session.app.version === '2.4.0');
 
   // Protocol as executed.
   const phases = (name) => finals.filter((t) => t.phase === name);
   const rotated = finals.filter((t) => t.phase === 'adaptation' && !t.isCatch);
   const aftereffectHidden = structure.aftereffect.feedback === 'hidden';
-  check('baseline reaches had 0° rotation and a hidden cursor', phases('baseline').every((t) => t.appliedRotationDeg === 0 && !t.cursorVisibleDuringReach));
+  check('baseline reaches had 0° rotation and a visible cursor', phases('baseline').every((t) => t.appliedRotationDeg === 0 && t.cursorVisibleDuringReach === (structure.baseline.feedback === 'visible')) && structure.baseline.feedback === 'visible');
   check(`aftereffect reaches had 0° rotation and a ${aftereffectHidden ? 'hidden' : 'visible'} cursor, as the protocol says`, phases('aftereffect').every((t) => t.appliedRotationDeg === 0 && t.cursorVisibleDuringReach === !aftereffectHidden));
-  check('adaptation reaches had a visible cursor', phases('adaptation').every((t) => t.cursorVisibleDuringReach));
+  check('rotated reaches had a visible cursor; catch probes a hidden one', phases('adaptation').every((t) => t.cursorVisibleDuringReach === !(t.isCatch && structure.adaptation.catchFeedback === 'hidden')));
   check('catch trials had 0° rotation and there are as many as the protocol says', finals.filter((t) => t.isCatch).every((t) => t.appliedRotationDeg === 0) && finals.filter((t) => t.isCatch).length === structure.adaptation.catchSlots.length, `${structure.adaptation.catchSlots.length} catch trials`);
   check('applied rotation equals configured rotation on every reach', finals.every((t) => t.appliedRotationDeg === t.configuredRotationDeg));
   const perturbation = session.preset.perturbation;
@@ -472,8 +473,9 @@ try {
     check(`sudden: every rotated reach applied exactly ${expectedAngle}°`, perturbation.angleDeg === expectedAngle && rotated.every((t) => t.appliedRotationDeg === expectedAngle), `${rotated.length} rotated reaches`);
   } else {
     const angles = rotated.map((t) => t.appliedRotationDeg);
-    check('gradual: first rotated reach is 0°, eighth is exactly 45°', angles[0] === 0 && angles[7] === 45, angles.slice(0, 8).map((a) => a.toFixed(2)).join(', '));
-    check('gradual: holds 45° afterwards', angles.slice(8).every((a) => a === 45), `${angles.length - 8} reaches`);
+    const ramp = perturbation.rampReaches;
+    check(`gradual: first rotated reach is 0°, reach ${ramp} is exactly 45°, about 1° per reach`, angles[0] === 0 && angles[ramp - 1] === 45 && angles[1] < 1.2, angles.slice(0, 3).map((a) => a.toFixed(2)).join(', '));
+    check('gradual: holds 45° afterwards', angles.slice(ramp).every((a) => a === 45), `${angles.length - ramp} reaches`);
   }
 
   // What the participant saw must match what was recorded.
@@ -532,8 +534,22 @@ try {
   check('the share section is there, empty, and nothing has been sent', (await shareField.inputValue()) === '' && (await page.locator('main').innerText()).includes('Nothing has been sent anywhere.'));
   const classCode = option('class', null);
   if (classCode) {
-    // Needs a server with the class API, e.g. `npx wrangler pages dev dist --d1 DB=classdb`.
+    // Needs a server with the class API and an instructor password: `npm run preview:class`.
     await shareField.fill(classCode.toLowerCase());
+    // A code nobody created is refused, with a sentence the student can act on, and nothing is sent.
+    const instructorKey = option('instructor-key', 'local-instructor-key');
+    const known = (await (await context.request.get(`${server.url}api/class/${classCode}`)).json()).exists;
+    if (!known) {
+      await page.getByRole('button', { name: 'Share anonymously' }).click();
+      const refused = await page.getByTestId('share-error').innerText({ timeout: 10000 }).catch(() => '');
+      check('sharing to a code nobody created is refused and says why', refused.startsWith(`There is no section with the code ${classCode.toUpperCase()}.`), refused);
+      // The instructor creates it (as the instructor page does), with the password.
+      const wrong = await context.request.post(`${server.url}api/classes`, { data: { code: classCode, password: 'not the password' } });
+      check('creating a code with the wrong password is refused', wrong.status() === 403, `${wrong.status()}`);
+      const created = await context.request.post(`${server.url}api/classes`, { data: { code: classCode, password: instructorKey } });
+      check('the instructor creates the section code', created.status() === 200 && (await created.json()).code === classCode.toUpperCase(), `${created.status()}`);
+      await shareField.fill(classCode.toLowerCase()); // editing clears the message
+    }
     await page.getByRole('button', { name: 'Share anonymously' }).click();
     const shared = await page.getByTestId('share-success').innerText({ timeout: 10000 }).catch(() => '');
     check('sharing reports success in the agreed words', shared.includes(`Your data has been added to the class view of everyone and to section ${classCode.toUpperCase()}.`), shared);
@@ -543,7 +559,7 @@ try {
     const classTab = await context.newPage();
     await classTab.goto(`${server.url}class/${classCode}`);
     await classTab.getByTestId('class-updated').filter({ hasText: /^Last updated/ }).waitFor({ timeout: 10000 });
-    const seriesKey = session.preset.id === 'rotation-sudden-45-v4' ? 'sudden' : session.preset.id === 'rotation-gradual-45-v4' ? 'gradual' : null;
+    const seriesKey = session.preset.id === 'rotation-sudden-45-v5' ? 'sudden' : session.preset.id === 'rotation-gradual-45-v5' ? 'gradual' : null;
     check('the class view shows the code in capitals', (await classTab.getByTestId('class-code').innerText()) === classCode.toUpperCase());
     check('the class view counts the shared session', Number(await classTab.getByTestId('class-total').innerText()) >= 1, await classTab.getByTestId('class-total').innerText());
     if (seriesKey) {
@@ -578,22 +594,22 @@ try {
   const presetValue = () => instructor.getByLabel('Preset', { exact: true }).inputValue();
   const protocolId = () => instructor.getByTestId('protocol-id').innerText();
   const estimate = () => instructor.getByTestId('duration-estimate').innerText();
-  check('the panel starts on the canonical sudden preset', (await presetValue()) === 'sudden' && (await protocolId()) === 'rotation-sudden-45-v4');
-  check('the duration estimate is shown', /^About 5 minutes/.test(await estimate()), await estimate());
+  check('the panel starts on the canonical sudden preset', (await presetValue()) === 'sudden' && (await protocolId()) === 'rotation-sudden-45-v5');
+  check('the duration estimate is shown', /^About 7 minutes/.test(await estimate()), await estimate());
   check('no Custom option before anything is changed', (await instructor.locator('#preset-select option').allInnerTexts()).join('|') === 'Sudden 45°|Gradual 0°→45°|Quick Demo');
   await instructor.screenshot({ path: path.join(outDir, '10-instructor.png'), fullPage: true });
 
   await instructor.getByLabel('30°', { exact: true }).check();
-  check('changing a setting switches the preset to Custom with a new id', (await presetValue()) === 'custom' && (await protocolId()) === 'rotation-sudden-30-custom-v4', await protocolId());
+  check('changing a setting switches the preset to Custom with a new id', (await presetValue()) === 'custom' && (await protocolId()) === 'rotation-sudden-30-custom-v5', await protocolId());
   check('the pooling warning is shown for a custom protocol', /Custom sessions will not be pooled with canonical preset data in class comparisons\./.test(await instructor.getByTestId('custom-warning').innerText()));
   check('a single custom link appears', (await instructor.getByRole('button', { name: 'Copy custom link' }).count()) === 1 && /\?x=[0-9a-z]{4}$/.test(await linkValue(instructor, 'Custom link')), await linkValue(instructor, 'Custom link'));
-  await instructor.getByLabel('Extended (64 trials)', { exact: true }).check();
-  check('the estimate updates with the trial count', /^About 6 minutes/.test(await estimate()), await estimate());
+  await instructor.getByLabel('Extended (120 trials)', { exact: true }).check();
+  check('the estimate updates with the trial count', /^About 10 minutes/.test(await estimate()), await estimate());
   check('the canonical links are unaffected by the settings', JSON.stringify(await canonicalLinks()) === JSON.stringify(linksBefore));
   await instructor.screenshot({ path: path.join(outDir, '10b-instructor-custom.png'), fullPage: true });
 
   await instructor.getByLabel('Preset', { exact: true }).selectOption('gradual');
-  check('choosing a preset restores its defaults and its canonical id', (await protocolId()) === 'rotation-gradual-45-v4' && (await instructor.getByTestId('custom-warning').count()) === 0);
+  check('choosing a preset restores its defaults and its canonical id', (await protocolId()) === 'rotation-gradual-45-v5' && (await instructor.getByTestId('custom-warning').count()) === 0);
   await instructor.close();
 
   // The address printed for the first release still opens the panel.

@@ -8,14 +8,24 @@
  * frozen snapshot that fails if a released preset is altered.
  *
  * VERSIONS
- *   v4 (current)  As v3, plus PIN AT THE CENTRE: once the cursor is in the
+ *   v5 (current)  Same trial rules as v4, new STRUCTURE (instructor feedback):
+ *                 the cursor is shown in training and in the aftereffect block
+ *                 (textbook washout); catch trials are NO-FEEDBACK PROBES (the
+ *                 cursor is hidden for that one reach and the rotation is off),
+ *                 placed while the rotation is at full size, so they never
+ *                 reveal it; lengths are 40 / 80 / 120 reaches (80 is the
+ *                 standard); the gradual rotation ramps over 40 of the 48
+ *                 perturbation reaches (about 1.1° per reach) so that it goes
+ *                 unnoticed. These are the presets the app runs.
+ *   v4 (retired)  As v3, plus PIN AT THE CENTRE: once the cursor is in the
  *                 start circle it stays there (mouse movement no longer moves
  *                 it), and the next target appears after `holdMs` in which the
  *                 mouse moved less than `timing.centerStillWu` in total. The
  *                 habitual pull back toward the centre after the jump home,
  *                 or repositioning the mouse, can no longer push the cursor
  *                 out of the circle, and no reach starts while the hand is
- *                 still moving. These are the presets the app runs.
+ *                 still moving. 40 reaches; cursor hidden in training and in the
+ *                 aftereffect block; catch trials showed the unrotated cursor.
  *   v3 (retired)  As v2, plus a SPEED INSTRUCTION: participants are asked for
  *                 quick, smooth reaches, and a reach whose movement (onset →
  *                 arrival) takes longer than `timing.maxMovementMs` is followed
@@ -35,8 +45,8 @@
  * The two canonical presets share ONE structure, geometry, timing and set of
  * analysis criteria (`STANDARD_*` below) and differ only in `perturbation`.
  *
- * Key exports: `PresetConfig` and related types, `SUDDEN_45_V4`,
- * `GRADUAL_45_V4`, `QUICK_DEMO_45_V4`, `CANONICAL_PRESETS`, `ALL_PRESETS`,
+ * Key exports: `PresetConfig` and related types, `SUDDEN_45_V5`,
+ * `GRADUAL_45_V5`, `QUICK_DEMO_45_V5`, the v5 structures, `CANONICAL_PRESETS`, `ALL_PRESETS`,
  * `RETIRED_PRESETS`, `getPresetById`, `otherCanonicalPreset`,
  * `targetHoldMsOf`, `arrivalRadius`, `isTooSlow`, `validatePreset`.
  */
@@ -120,7 +130,16 @@ export interface ProtocolStructure {
    * zero-rotation "catch" (null) trials. They occupy ordinary slots of the
    * balanced target schedule; they are not extra trials.
    */
-  adaptation: PhaseSpec & { catchSlots: number[] };
+  adaptation: PhaseSpec & {
+    catchSlots: number[];
+    /**
+     * How the cursor is shown on catch trials. 'visible' (v1–v4, the default
+     * when absent): drawn, without the rotation. 'hidden' (v5): a NO-FEEDBACK
+     * PROBE: the cursor is hidden for that one reach, so the reach still shows
+     * where the hand is aiming but nothing on screen reveals the rotation.
+     */
+    catchFeedback?: FeedbackMode;
+  };
   aftereffect: PhaseSpec;
 }
 
@@ -223,7 +242,7 @@ export const STANDARD_CRITERIA: MovementCriteria = {
   minReachSamples: 4,
 };
 
-/** 8 baseline + 24 adaptation slots (2 of them catch trials) + 8 aftereffect = 40 reaches. */
+/** v1–v4: 8 baseline + 24 adaptation slots (2 of them catch trials) + 8 aftereffect = 40 reaches. */
 export const STANDARD_STRUCTURE: ProtocolStructure = {
   targetAnglesDeg: [0, 45, 90, 135, 180, 225, 270, 315],
   baseline: { trials: 8, feedback: 'hidden' },
@@ -231,7 +250,7 @@ export const STANDARD_STRUCTURE: ProtocolStructure = {
   aftereffect: { trials: 8, feedback: 'hidden' },
 };
 
-/** 4 + 8 (1 catch) + 4 = 16 reaches. Four targets, so a four-reach block still presents every direction once. */
+/** v1–v4 Quick Demo: 4 + 8 (1 catch) + 4 = 16 reaches. Four targets, so a four-reach block still presents every direction once. */
 export const QUICK_STRUCTURE: ProtocolStructure = {
   targetAnglesDeg: [0, 90, 180, 270],
   baseline: { trials: 4, feedback: 'hidden' },
@@ -240,16 +259,112 @@ export const QUICK_STRUCTURE: ProtocolStructure = {
 };
 
 // ---------------------------------------------------------------------------
-// Canonical presets (v4) — what the app runs
+// v5 structures: 40 / 80 / 120 reaches, cursor shown in training and
+// aftereffect, catch trials as no-feedback probes at full rotation
+// ---------------------------------------------------------------------------
+
+const EIGHT_TARGETS = [0, 45, 90, 135, 180, 225, 270, 315];
+
+/**
+ * Quick, 40 reaches: 8 training + 24 perturbation + 8 aftereffect. The probes
+ * (slots 21 and 23) come after a 20-reach gradual ramp has reached full size.
+ */
+export const QUICK_STRUCTURE_V5: ProtocolStructure = {
+  targetAnglesDeg: EIGHT_TARGETS,
+  baseline: { trials: 8, feedback: 'visible' },
+  adaptation: { trials: 24, feedback: 'visible', catchSlots: [21, 23], catchFeedback: 'hidden' },
+  aftereffect: { trials: 8, feedback: 'visible' },
+};
+
+/**
+ * Standard, 80 reaches: 16 training + 48 perturbation + 16 aftereffect. The
+ * probes (slots 43 and 47) come after the 40-reach gradual ramp.
+ */
+export const STANDARD_STRUCTURE_V5: ProtocolStructure = {
+  targetAnglesDeg: EIGHT_TARGETS,
+  baseline: { trials: 16, feedback: 'visible' },
+  adaptation: { trials: 48, feedback: 'visible', catchSlots: [43, 47], catchFeedback: 'hidden' },
+  aftereffect: { trials: 16, feedback: 'visible' },
+};
+
+/**
+ * Extended, 120 reaches: 16 training + 80 perturbation + 24 aftereffect. The
+ * probes (slots 66, 72 and 78) come after the 60-reach gradual ramp.
+ */
+export const EXTENDED_STRUCTURE_V5: ProtocolStructure = {
+  targetAnglesDeg: EIGHT_TARGETS,
+  baseline: { trials: 16, feedback: 'visible' },
+  adaptation: { trials: 80, feedback: 'visible', catchSlots: [66, 72, 78], catchFeedback: 'hidden' },
+  aftereffect: { trials: 24, feedback: 'visible' },
+};
+
+/** Reaches over which the v5 gradual rotation ramps from 0° to full size, per length. */
+export const GRADUAL_RAMP_V5 = { quick: 20, standard: 40, extended: 60 } as const;
+
+// ---------------------------------------------------------------------------
+// Canonical presets (v5) — what the app runs
+// ---------------------------------------------------------------------------
+
+export const SUDDEN_45_V5: PresetConfig = {
+  id: 'rotation-sudden-45-v5',
+  version: 5,
+  kind: 'canonical',
+  label: 'Sudden 45° rotation',
+  description:
+    'The cursor is rotated +45° (counterclockwise) on every perturbation reach, starting abruptly on the first one. 80 reaches; the cursor is shown in training and aftereffect; two no-feedback catch probes near the end of the perturbation.',
+  structure: STANDARD_STRUCTURE_V5,
+  perturbation: { kind: 'sudden', angleDeg: 45 },
+  geometry: STANDARD_GEOMETRY,
+  timing: STANDARD_TIMING,
+  criteria: STANDARD_CRITERIA,
+};
+
+export const GRADUAL_45_V5: PresetConfig = {
+  id: 'rotation-gradual-45-v5',
+  version: 5,
+  kind: 'canonical',
+  label: 'Gradual 0°→45° rotation',
+  description:
+    'The cursor rotation ramps linearly from 0° to +45° across the first 40 perturbation reaches (39 equal steps of about 1.15°), then holds +45° for the remaining 6. 80 reaches; the cursor is shown in training and aftereffect; two no-feedback catch probes after the ramp.',
+  structure: STANDARD_STRUCTURE_V5,
+  perturbation: { kind: 'gradual', startDeg: 0, endDeg: 45, rampReaches: GRADUAL_RAMP_V5.standard },
+  geometry: STANDARD_GEOMETRY,
+  timing: STANDARD_TIMING,
+  criteria: STANDARD_CRITERIA,
+};
+
+/** The Quick Demo link (`?c=demo`): the 40-reach Quick length with a sudden rotation. */
+export const QUICK_DEMO_45_V5: PresetConfig = {
+  id: 'rotation-quickdemo-45-v5',
+  version: 5,
+  kind: 'demo',
+  label: 'Quick Demo (sudden 45° rotation, 40 reaches)',
+  description:
+    'A shorter introduction: 8 training, 24 perturbation (two no-feedback catch probes) and 8 aftereffect reaches, with a sudden +45° rotation. Not pooled with the standard 80-reach versions.',
+  structure: QUICK_STRUCTURE_V5,
+  perturbation: { kind: 'sudden', angleDeg: 45 },
+  geometry: STANDARD_GEOMETRY,
+  timing: STANDARD_TIMING,
+  criteria: STANDARD_CRITERIA,
+};
+
+/** The two presets a first-time visitor is randomly assigned between. Order is fixed. */
+export const CANONICAL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V5, GRADUAL_45_V5];
+
+/** Every preset reachable through a fixed link code. Custom presets are built on demand (core/custom.ts). */
+export const ALL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V5, GRADUAL_45_V5, QUICK_DEMO_45_V5];
+
+// ---------------------------------------------------------------------------
+// Retired presets (v4, v3, v2, v1) — reference only; never run or assigned
 // ---------------------------------------------------------------------------
 
 export const SUDDEN_45_V4: PresetConfig = {
   id: 'rotation-sudden-45-v4',
   version: 4,
   kind: 'canonical',
-  label: 'Sudden 45° rotation',
+  label: 'Sudden 45° rotation (v4, retired)',
   description:
-    'The cursor is rotated +45° (counterclockwise) on every non-catch adaptation reach, starting abruptly on the first one.',
+    'Retired. The cursor is rotated +45° (counterclockwise) on every non-catch adaptation reach, starting abruptly on the first one. 40 reaches, cursor hidden in training and aftereffect.',
   structure: STANDARD_STRUCTURE,
   perturbation: { kind: 'sudden', angleDeg: 45 },
   geometry: STANDARD_GEOMETRY,
@@ -261,9 +376,9 @@ export const GRADUAL_45_V4: PresetConfig = {
   id: 'rotation-gradual-45-v4',
   version: 4,
   kind: 'canonical',
-  label: 'Gradual 0°→45° rotation',
+  label: 'Gradual 0°→45° rotation (v4, retired)',
   description:
-    'The cursor rotation ramps linearly from 0° to +45° across the first 8 non-catch adaptation reaches (7 equal steps of 45°/7 ≈ 6.43°), then holds +45° for the remaining 14.',
+    'Retired. The cursor rotation ramps linearly from 0° to +45° across the first 8 non-catch adaptation reaches (7 equal steps of 45°/7 ≈ 6.43°), then holds +45° for the remaining 14.',
   structure: STANDARD_STRUCTURE,
   // Reach 1 = 0° and reach 8 = 45° exactly, so there are 7 steps of 45/7 ≈ 6.43°.
   // (A step of 45/8 = 5.625° would only reach 39.375° by reach 8.)
@@ -273,34 +388,20 @@ export const GRADUAL_45_V4: PresetConfig = {
   criteria: STANDARD_CRITERIA,
 };
 
-// ---------------------------------------------------------------------------
-// Optional Quick Demo (NOT comparable with the canonical presets)
-// ---------------------------------------------------------------------------
-
-/** 4 baseline + 8 adaptation slots (1 catch) + 4 aftereffect = 16 reaches to four targets. */
+/** Retired v4 demo: 4 baseline + 8 adaptation slots (1 catch) + 4 aftereffect = 16 reaches to four targets. */
 export const QUICK_DEMO_45_V4: PresetConfig = {
   id: 'rotation-quickdemo-45-v4',
   version: 4,
   kind: 'demo',
-  label: 'Quick Demo (sudden 45° rotation, 16 reaches)',
+  label: 'Quick Demo (v4, retired)',
   description:
-    'A shortened introduction: 4 baseline, 8 adaptation (one catch trial) and 4 aftereffect reaches to four targets, with a sudden +45° rotation. Too short to compare with the standard protocols.',
+    'Retired. A shortened introduction: 4 baseline, 8 adaptation (one catch trial) and 4 aftereffect reaches to four targets, with a sudden +45° rotation. Too short to compare with the standard protocols.',
   structure: QUICK_STRUCTURE,
   perturbation: { kind: 'sudden', angleDeg: 45 },
   geometry: STANDARD_GEOMETRY,
   timing: STANDARD_TIMING,
   criteria: STANDARD_CRITERIA,
 };
-
-/** The two presets a first-time visitor is randomly assigned between. Order is fixed. */
-export const CANONICAL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V4, GRADUAL_45_V4];
-
-/** Every preset reachable through a fixed link code. Custom presets are built on demand (core/custom.ts). */
-export const ALL_PRESETS: readonly PresetConfig[] = [SUDDEN_45_V4, GRADUAL_45_V4, QUICK_DEMO_45_V4];
-
-// ---------------------------------------------------------------------------
-// Retired presets (v3, v2, v1) — reference only; never run or assigned
-// ---------------------------------------------------------------------------
 
 export const SUDDEN_45_V3: PresetConfig = {
   id: 'rotation-sudden-45-v3',
@@ -431,6 +532,9 @@ export const QUICK_DEMO_45_V1: PresetConfig = {
  * with them can be read against the definition they were made with.
  */
 export const RETIRED_PRESETS: readonly PresetConfig[] = [
+  SUDDEN_45_V4,
+  GRADUAL_45_V4,
+  QUICK_DEMO_45_V4,
   SUDDEN_45_V3,
   GRADUAL_45_V3,
   QUICK_DEMO_45_V3,

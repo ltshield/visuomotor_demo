@@ -70,6 +70,31 @@ export async function submitToClass(submission: ClassSubmission, fetchImpl: Fetc
   return { ok: false, code: 'unavailable', message: UNAVAILABLE };
 }
 
+export type CreateClassResult = { ok: true; code: string; created: boolean } | { ok: false; code: string; message: string };
+
+/** Create a section code with the instructor password. Never throws. */
+export async function createClass(code: string, password: string, fetchImpl: FetchLike = fetch): Promise<CreateClassResult> {
+  let response: Response;
+  try {
+    response = await fetchImpl('/api/classes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code, password }),
+    });
+  } catch {
+    return { ok: false, code: 'network', message: UNREACHABLE };
+  }
+  if (!response.ok) return { ok: false, ...(await readError(response)) };
+  if (!isJson(response)) return { ok: false, code: 'unavailable', message: UNAVAILABLE };
+  try {
+    const body = (await response.json()) as { ok?: boolean; code?: string; created?: boolean };
+    if (body.ok === true && typeof body.code === 'string') return { ok: true, code: body.code, created: body.created === true };
+  } catch {
+    // fall through
+  }
+  return { ok: false, code: 'unavailable', message: UNAVAILABLE };
+}
+
 /**
  * Read a class's sessions. Pass the `etag` of the copy already held to let the
  * server answer "unchanged" without re-reading everything. Never throws.

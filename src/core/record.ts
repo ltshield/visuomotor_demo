@@ -10,6 +10,9 @@
  * removed, or changes meaning (adding fields is a minor bump). The full field
  * reference is in docs/EXPORT_SCHEMA.md.
  *
+ *   2.4.0  v5 presets: `preset.structure.adaptation.catchFeedback` ('hidden'
+ *          makes a catch trial a no-feedback probe; each trial's `feedback`
+ *          already records it) and the convention `catchTrials`. Additive.
  *   2.3.0  Pin at the centre (v4 presets): `preset.timing.centerStillWu` and the
  *          convention `centering`. Additive.
  *   2.2.0  The speed instruction (v3 presets): `preset.timing.maxMovementMs`
@@ -63,8 +66,8 @@ import type {
 } from './session';
 
 export const APP_NAME = 'visuomotor-learning-lab';
-export const APP_VERSION = '2.3.0';
-export const SCHEMA_VERSION = '2.3.0';
+export const APP_VERSION = '2.4.0';
+export const SCHEMA_VERSION = '2.4.0';
 
 /** Plain-language key to units and signs, embedded in every file so it can be read on its own. */
 export const CONVENTIONS = {
@@ -86,6 +89,8 @@ export const CONVENTIONS = {
     'Participants were asked for quick, smooth reaches. tooSlow is true when movement onset to arrival took longer than preset.timing.maxMovementMs; the participant was then shown "Too slow". Such reaches are kept and analysed like any other. Null when the preset has no speed instruction or the hand never arrived.',
   centering:
     'Between reaches. With preset.timing.centerStillWu set (v4), once the cursor is in the start circle it is held on the exact centre, and the next target appears after preset.timing.holdMs in which the mouse moved less than centerStillWu (net); more movement restarts the count. Movement before the go cue is recorded in samples.preReach (dx, dy; the virtual hand stays at the centre) and is never used by any metric. Without it, the cursor moved freely and had to stay inside the start circle.',
+  catchTrials:
+    'A catch trial (isCatch) applies 0 deg rotation for one reach during the perturbation. Up to v4 the cursor stayed visible on it. From v5 (preset.structure.adaptation.catchFeedback = hidden) it is a no-feedback probe: the cursor is hidden for that reach, so the reach shows where the hand is aiming without revealing the rotation.',
   sampleRounding: 'Numbers inside sample arrays are rounded to 3 decimal places in the JSON file.',
 } as const;
 

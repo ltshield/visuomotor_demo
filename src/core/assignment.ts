@@ -19,9 +19,9 @@
 import { decodeSettings, resolvePreset, type InstructorSettings } from './custom';
 import {
   CANONICAL_PRESETS,
-  GRADUAL_45_V4,
-  QUICK_DEMO_45_V4,
-  SUDDEN_45_V4,
+  GRADUAL_45_V5,
+  QUICK_DEMO_45_V5,
+  SUDDEN_45_V5,
   getPresetById,
   otherCanonicalPreset,
   type PresetConfig,
@@ -67,9 +67,9 @@ export const LINK_PARAM = 'c';
  * The Quick Demo is openly labelled as a demo, so its code is readable.
  */
 export const LINK_CODES: Readonly<Record<string, string>> = Object.freeze({
-  k7m2: SUDDEN_45_V4.id,
-  p4x9: GRADUAL_45_V4.id,
-  demo: QUICK_DEMO_45_V4.id,
+  k7m2: SUDDEN_45_V5.id,
+  p4x9: GRADUAL_45_V5.id,
+  demo: QUICK_DEMO_45_V5.id,
 });
 
 export function linkCodeForPreset(presetId: string): string | null {

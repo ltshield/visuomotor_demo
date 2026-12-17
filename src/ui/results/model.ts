@@ -142,6 +142,18 @@ export function deviationFromBaseline(points: readonly TrialPoint[]): DeviationS
   return { baselinePct, values, average: runningAverage(points, values) };
 }
 
+/**
+ * Each reach's path error as measured: the displayed cursor's deviation from
+ * the straight line to the target (% of D), with NO baseline subtracted, so 0
+ * is a straight path. The standard way to plot adaptation, and what the
+ * student page shows. (On a hidden-cursor reach, such as a catch probe, it is
+ * where the cursor would have gone: the hand's path, as the rotation was off.)
+ */
+export function deviationFromStraightLine(points: readonly TrialPoint[]): DeviationSeries {
+  const values = points.map((p) => p.pathErrorPct);
+  return { baselinePct: null, values, average: runningAverage(points, values) };
+}
+
 /** Reaches on EACH side of a reach that its running average spans: 2 gives a window of 5 reaches. */
 export const RUNNING_AVERAGE_HALF_WIDTH = 2;
 

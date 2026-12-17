@@ -1,12 +1,12 @@
 # Visuomotor Learning Lab
 
-A 5–10 minute browser activity for an undergraduate neuromechanics course. Students make quick mouse reaches from a center ring to a target and hold the dot there. Partway through, without announcement, the cursor's motion is rotated 45° relative to the hand. Afterwards the page reveals what happened and shows each student their own trajectories and errors. Optionally, students add an anonymous summary to a class view on the projector.
+A 10–15 minute browser activity for an undergraduate neuromechanics course. Students make quick mouse reaches from a center ring to a target and hold the dot there. Partway through, without announcement, the cursor's motion is rotated 45° relative to the hand. Afterwards the page reveals what happened and shows each student their own trajectories and errors. Optionally, students add an anonymous summary to a class view on the projector.
 
 - **Students:** open a link, press Start, do a short mouse task, read their results, and (if asked) share an anonymous summary with the class.
 - **Instructors:** the instructor page (`/instructor`) gives the general link (random assignment), direct links to each condition, custom protocols, and a class view for the projector.
 - **No accounts.** Movements are recorded in the browser tab and can be downloaded as JSON and CSV. The only thing that ever leaves the browser is the anonymous class summary a student chooses to share (Cloudflare Pages Functions + D1; optional, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
-> **Status.** 625 unit tests pass, and complete simulated sessions pass in real Chrome and Edge, including sharing to a local Cloudflare D1 database and reading it back on the class view. The v2 protocol was piloted with real participants. The current v4 protocol (a speed instruction, and the dot pinned at the center between reaches) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
+> **Status.** 644 unit tests pass, and complete simulated sessions pass in real Chrome, including creating a section code and sharing to a local Cloudflare D1 database. The v2 protocol was piloted with real participants and v4 was tried by the course instructor; the current **v5** protocol (80 reaches, cursor shown in training and aftereffect, no-feedback catch probes, a slow gradual ramp) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
 
 ## Start here
 
@@ -47,20 +47,20 @@ npm run dev          # development server at http://localhost:5173/
 
 **Two standard conditions**, identical except for how the rotation is introduced:
 
-| Preset id | Link | Rotation during the 22 rotated reaches |
+| Preset id | Link | Rotation during the 46 rotated reaches |
 |---|---|---|
-| `rotation-sudden-45-v4` | `?c=k7m2` | +45° from the first one |
-| `rotation-gradual-45-v4` | `?c=p4x9` | 0° → 45° in 7 equal steps over 8 reaches, then 45° |
+| `rotation-sudden-45-v5` | `?c=k7m2` | +45° from the first one |
+| `rotation-gradual-45-v5` | `?c=p4x9` | 0° → 45° over 40 reaches (about 1.15° per reach), then 45° |
 
-Both run 8 baseline reaches (cursor hidden), 24 adaptation slots (cursor visible, with unannounced zero-rotation catch trials at slots 12 and 20) and 8 aftereffect reaches (no rotation, cursor hidden). A link with no code assigns one of the two at random. `?c=demo` runs a clearly labelled 16-reach Quick Demo, and the instructor page builds custom protocols (`?x=…`: rotation 15–60°, 16/40/64 reaches, aftereffect cursor, catch trials) that are never pooled with the standard versions. The condition is never shown to the student before the results page. Details: [docs/PRESETS.md](docs/PRESETS.md).
+Both run 16 training reaches, 48 perturbation slots and 16 aftereffect reaches, with the cursor visible throughout except on two unannounced **no-feedback catch probes** (perturbation slots 43 and 47: cursor hidden, rotation off for that reach). A link with no code assigns one of the two at random. `?c=demo` runs a clearly labelled 40-reach Quick Demo, and the instructor page builds custom protocols (`?x=…`: rotation 15–60°, 40/80/120 reaches, aftereffect cursor, catch trials) that are never pooled with the standard versions. The condition is never shown to the student before the results page. Details: [docs/PRESETS.md](docs/PRESETS.md).
 
 **Sign convention.** Coordinates are y-up; positive angles are counterclockwise on screen. During the outward reach, `cursor = start + R(θ) · (hand − start)`. Fully compensating for +45° means a hand direction error of −45°.
 
-**Results page (kept short on purpose).** The reveal in one sentence; then **one chart**: how far each reach's whole path strayed from the student's own normal reach (path error minus their baseline average), one dot per reach with a running average over 5 reaches (restarting in each phase, catch trials left out), and the task's three phases numbered on it; then one card per phase, **1 Training (baseline) · 2 Perturbation · 3 Aftereffect**, saying what happened, what to look for and why; a one-line note on conscious strategy versus implicit recalibration; downloads; and the optional class share. Only the participant's own data is shown.
+**Results page (kept short on purpose).** The reveal in one sentence; then **one chart**: how far the displayed cursor's whole path strayed from a straight line on each reach (path error, no baseline subtracted; vertical axis "Deviation of displayed cursor from straight line"), one dot per reach with a running average over 5 reaches (restarting in each phase, catch trials left out), and the task's three phases numbered on it; then one card per phase, **1 Training (baseline) · 2 Perturbation · 3 Aftereffect**, saying what happened, what to look for and why; a one-line note on conscious strategy versus implicit recalibration; downloads; and the optional class share. Only the participant's own data is shown.
 
 The full analysis from earlier versions (catch-trial callout, rotation timeline, initial-direction and path-error charts, tables, path overlays, single-reach inspector, long debrief) is still in the code, switched off: `ResultsPage` takes a `detailed` prop, false by default, and its tests render both versions. Pass `detailed` in `App.tsx` to show it again.
 
-**Class views** (for the projector). `/class/ALL` (or just `/class`) shows everyone who has shared; `/class/<CODE>` shows one section, i.e. the students who also typed that section code (optional when sharing). Each session is stored once, so a student in a section appears in both views without being counted twice. One thin line per student, the mean and ±1 SD for each version, catch trials marked, all as path error, refreshing every 15 seconds. Descriptive only, and anonymous by design.
+**Class views** (for the projector). `/class/ALL` (or just `/class`) shows everyone who has shared; `/class/<CODE>` shows one section, i.e. the students who also typed that section code (optional when sharing; only codes an instructor created with the instructor password are accepted). Each session is stored once, so a student in a section appears in both views without being counted twice. One thin line per student, the mean and ±1 SD for each version, catch trials marked, all as path error, refreshing every 15 seconds. Descriptive only, and anonymous by design.
 
 ## How the code is organised
 
@@ -70,7 +70,7 @@ Protocol, trial logic, recording and analysis are plain TypeScript with no brows
 src/
   core/                 DOM-free logic (all unit tested)
     geometry.ts         coordinates, rotation matrix, cursor transformation
-    presets.ts          THE protocol configuration; versioned presets (v4 current, v3/v2/v1 retired)
+    presets.ts          THE protocol configuration; versioned presets (v5 current, v4–v1 retired)
     custom.ts           custom protocols from instructor settings; opaque link codes
     schedule.ts         preset + seed → balanced trial list; gradual ramp
     assignment.ts       random 50/50 assignment, link codes

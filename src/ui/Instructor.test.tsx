@@ -3,17 +3,18 @@
  * Instructor controls panel: the preset selector, the settings, canonical
  * preset protection, the duration estimate and the shareable links.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decodeSettings } from '../core/custom';
+import type { FetchLike } from './classClient';
 import { CUSTOM_WARNING, Instructor } from './Instructor';
 
 afterEach(cleanup);
 
 const base = `${window.location.origin}/`;
 
-function openPanel() {
-  const view = render(<Instructor />);
+function openPanel(fetchImpl?: FetchLike) {
+  const view = render(<Instructor fetchImpl={fetchImpl} />);
   fireEvent.click(screen.getByRole('button', { name: /I am an instructor/ }));
   return view;
 }
@@ -38,29 +39,29 @@ describe('preset selector', () => {
     openPanel();
     expect(optionNames()).toEqual(['Sudden 45°', 'Gradual 0°→45°', 'Quick Demo']);
     expect(presetSelect().value).toBe('sudden');
-    expect(protocolId()).toBe('rotation-sudden-45-v4');
+    expect(protocolId()).toBe('rotation-sudden-45-v5');
     expect(screen.queryByTestId('custom-warning')).toBeNull();
   });
 
   it('choosing a preset sets every setting to that preset’s defaults', () => {
     openPanel();
     fireEvent.change(presetSelect(), { target: { value: 'gradual' } });
-    expect(protocolId()).toBe('rotation-gradual-45-v4');
+    expect(protocolId()).toBe('rotation-gradual-45-v5');
     expect((screen.getByLabelText(/^Gradual \(ramps/) as HTMLInputElement).checked).toBe(true);
 
     fireEvent.change(presetSelect(), { target: { value: 'quick-demo' } });
-    expect(protocolId()).toBe('rotation-quickdemo-45-v4');
-    expect((screen.getByLabelText('Quick (16 trials)') as HTMLInputElement).checked).toBe(true);
+    expect(protocolId()).toBe('rotation-quickdemo-45-v5');
+    expect((screen.getByLabelText('Quick (40 trials)') as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText(/^Sudden \(all/) as HTMLInputElement).checked).toBe(true);
   });
 
   it('shows the defaults of the settings table', () => {
     openPanel();
     expect((screen.getByLabelText('45°') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('Standard (40 trials)') as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText('Hidden cursor') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Standard (80 trials)') as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Visible cursor') as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText('Catch trials') as HTMLInputElement).checked).toBe(true);
-    for (const label of ['15°', '30°', '60°', 'Quick (16 trials)', 'Extended (64 trials)', 'Visible cursor']) {
+    for (const label of ['15°', '30°', '60°', 'Quick (40 trials)', 'Extended (120 trials)', 'Hidden cursor']) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }
   });
@@ -78,7 +79,7 @@ describe('canonical preset protection', () => {
   it('a changed setting gets a new custom id and the pooling warning; the canonical id is not reused', () => {
     openPanel();
     choose('30°');
-    expect(protocolId()).toBe('rotation-sudden-30-custom-v4');
+    expect(protocolId()).toBe('rotation-sudden-30-custom-v5');
     const warning = screen.getByTestId('custom-warning');
     expect(warning.textContent).toContain(CUSTOM_WARNING);
     expect(warning.textContent).toContain(
@@ -88,11 +89,11 @@ describe('canonical preset protection', () => {
 
   it('every single departure from the canonical defaults is custom', () => {
     const changes: Array<[string | RegExp, string]> = [
-      ['15°', 'rotation-sudden-15-custom-v4'],
-      ['60°', 'rotation-sudden-60-custom-v4'],
-      ['Extended (64 trials)', 'rotation-sudden-45-custom-extended-v4'],
-      ['Visible cursor', 'rotation-sudden-45-custom-aevisible-v4'],
-      ['Catch trials', 'rotation-sudden-45-custom-nocatch-v4'],
+      ['15°', 'rotation-sudden-15-custom-v5'],
+      ['60°', 'rotation-sudden-60-custom-v5'],
+      ['Extended (120 trials)', 'rotation-sudden-45-custom-extended-v5'],
+      ['Hidden cursor', 'rotation-sudden-45-custom-aehidden-v5'],
+      ['Catch trials', 'rotation-sudden-45-custom-nocatch-v5'],
     ];
     for (const [label, id] of changes) {
       openPanel();
@@ -108,7 +109,7 @@ describe('canonical preset protection', () => {
     openPanel();
     choose('30°');
     choose('45°');
-    expect(protocolId()).toBe('rotation-sudden-45-v4');
+    expect(protocolId()).toBe('rotation-sudden-45-v5');
     expect(presetSelect().value).toBe('sudden');
     expect(optionNames()).not.toContain('Custom');
     expect(screen.queryByTestId('custom-warning')).toBeNull();
@@ -117,7 +118,7 @@ describe('canonical preset protection', () => {
   it('switching schedule between the two canonical presets stays canonical', () => {
     openPanel();
     choose(/^Gradual \(ramps/);
-    expect(protocolId()).toBe('rotation-gradual-45-v4');
+    expect(protocolId()).toBe('rotation-gradual-45-v5');
     expect(presetSelect().value).toBe('gradual');
     expect(screen.queryByTestId('custom-warning')).toBeNull();
   });
@@ -128,11 +129,11 @@ describe('canonical preset protection', () => {
     const before = canonical();
     expect(before).toEqual([base, `${base}?c=k7m2`, `${base}?c=p4x9`]);
     choose('60°');
-    choose('Extended (64 trials)');
-    choose('Visible cursor');
+    choose('Extended (120 trials)');
+    choose('Hidden cursor');
     choose('Catch trials');
     choose(/^Gradual \(ramps/);
-    expect(protocolId()).toBe('rotation-gradual-60-custom-extended-aevisible-nocatch-v4');
+    expect(protocolId()).toBe('rotation-gradual-60-custom-extended-aehidden-nocatch-v5');
     expect(canonical()).toEqual(before);
   });
 });
@@ -142,23 +143,23 @@ describe('live duration estimate', () => {
 
   it('updates as the trial count changes', () => {
     openPanel();
-    expect(estimate()).toBe('About 5 minutes for a student to complete'); // (40 × 4 + 90 + 30) / 60 = 4.7
-    choose('Quick (16 trials)');
-    expect(estimate()).toBe('About 3 minutes for a student to complete'); // 184 s
-    choose('Extended (64 trials)');
-    expect(estimate()).toBe('About 6 minutes for a student to complete'); // 376 s
+    expect(estimate()).toBe('About 7 minutes for a student to complete'); // (80 × 4 + 90 + 30) / 60 = 7.3
+    choose('Quick (40 trials)');
+    expect(estimate()).toBe('About 5 minutes for a student to complete'); // 280 s
+    choose('Extended (120 trials)');
+    expect(estimate()).toBe('About 10 minutes for a student to complete'); // 600 s
   });
 
   it('describes the blocks behind the number', () => {
     openPanel();
     const summary = document.querySelector('.setting-summary')?.textContent ?? '';
-    expect(summary).toContain('40 recorded reaches (8 baseline · 24 rotation block (2 catch trials) · 8 aftereffect)');
-    choose('Extended (64 trials)');
+    expect(summary).toContain('80 recorded reaches (16 baseline · 48 rotation block (2 catch trials) · 16 aftereffect)');
+    choose('Extended (120 trials)');
     expect(document.querySelector('.setting-summary')?.textContent).toContain(
-      '64 recorded reaches (8 baseline · 48 rotation block (3 catch trials) · 8 aftereffect)',
+      '120 recorded reaches (16 baseline · 80 rotation block (3 catch trials) · 24 aftereffect)',
     );
     choose('Catch trials');
-    expect(document.querySelector('.setting-summary')?.textContent).toContain('48 rotation block (no catch trials)');
+    expect(document.querySelector('.setting-summary')?.textContent).toContain('80 rotation block (no catch trials)');
   });
 });
 
@@ -173,7 +174,7 @@ describe('shareable links', () => {
   it('adds a single “Copy custom link” for a custom configuration, encoding the settings in the address', () => {
     openPanel();
     choose('30°');
-    choose('Visible cursor');
+    choose('Hidden cursor');
     expect(linkTitles()).toEqual(['Random assignment link', 'Sudden 45° link', 'Gradual 0°→45° link', 'Custom link', 'Everyone view']);
     expect(screen.getAllByRole('button', { name: 'Copy custom link' })).toHaveLength(1);
 
@@ -184,7 +185,7 @@ describe('shareable links', () => {
       schedule: 'sudden',
       angleDeg: 30,
       tier: 'standard',
-      aftereffect: 'visible',
+      aftereffect: 'hidden',
       catchTrials: true,
     });
     // The address itself gives nothing away to the student who opens it.
@@ -224,17 +225,17 @@ describe('reference details', () => {
   it('defines the standard presets, the short version and, when one is selected, the custom protocol', () => {
     openPanel();
     const reference = document.querySelector('details.reference') as HTMLElement;
-    expect(reference.textContent).toContain('rotation-sudden-45-v4');
-    expect(reference.textContent).toContain('rotation-gradual-45-v4');
-    expect(reference.textContent).toContain('rotation-quickdemo-45-v4');
-    expect(reference.textContent).toMatch(/6\.43°/); // the gradual ramp step is spelled out
+    expect(reference.textContent).toContain('rotation-sudden-45-v5');
+    expect(reference.textContent).toContain('rotation-gradual-45-v5');
+    expect(reference.textContent).toContain('rotation-quickdemo-45-v5');
+    expect(reference.textContent).toMatch(/1\.15°/); // the gradual ramp step is spelled out
     expect(reference.textContent).not.toContain('The protocol selected above');
 
     choose('30°');
     choose('Catch trials');
     expect(reference.textContent).toContain('The protocol selected above');
     expect(reference.textContent).toContain('Custom: sudden 30° rotation');
-    expect(reference.textContent).toContain('rotation-sudden-30-custom-nocatch-v4');
+    expect(reference.textContent).toContain('rotation-sudden-30-custom-nocatch-v5');
   });
 
   it('explains how a reach registers and that nothing is measured after arrival', () => {
@@ -250,7 +251,7 @@ describe('reference details', () => {
 });
 
 describe('class view set-up', () => {
-  const classField = () => screen.getByLabelText('Class code') as HTMLInputElement;
+  const classField = () => screen.getByLabelText('Section code') as HTMLInputElement;
 
   it('always offers the everyone view, which needs no code', () => {
     openPanel();
@@ -294,6 +295,39 @@ describe('class view set-up', () => {
     const text = document.body.textContent ?? '';
     expect(text).toContain('Class sharing is opt-in');
     expect(text).toContain('No name, no movement traces, no free-text answers');
-    expect(text).toContain('A class code is not a password');
+    expect(text).toContain('A section code is not a password');
+  });
+});
+
+describe('creating a section code', () => {
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const sectionField = () => screen.getByLabelText('Section code') as HTMLInputElement;
+
+  it('asks for the instructor password and creates the typed code', async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => json({ ok: true, code: 'NEURO451', created: true }));
+    openPanel(fetchImpl);
+    fireEvent.change(sectionField(), { target: { value: 'neuro451' } });
+    const create = screen.getByRole('button', { name: 'Create section NEURO451' }) as HTMLButtonElement;
+    expect(create.disabled).toBe(true); // no password yet
+    fireEvent.change(screen.getByLabelText('Instructor password'), { target: { value: 'secret phrase' } });
+    fireEvent.click(create);
+    await waitFor(() => expect(screen.getByTestId('class-created').textContent).toBe('Section NEURO451 is ready. Students can now share with it.'));
+    expect(fetchImpl.mock.calls[0][0]).toBe('/api/classes');
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({ code: 'NEURO451', password: 'secret phrase' });
+  });
+
+  it('shows the server’s reason when the password is wrong', async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => json({ ok: false, error: { code: 'wrong_password', message: 'That instructor password is not right.' } }, 403));
+    openPanel(fetchImpl);
+    fireEvent.change(sectionField(), { target: { value: 'NEURO451' } });
+    fireEvent.change(screen.getByLabelText('Instructor password'), { target: { value: 'nope' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create section NEURO451' }));
+    await waitFor(() => expect(screen.getByTestId('class-create-error').textContent).toBe('That instructor password is not right.'));
+  });
+
+  it('offers no create button for ALL, the everyone view', () => {
+    openPanel();
+    fireEvent.change(sectionField(), { target: { value: 'all' } });
+    expect(screen.queryByLabelText('Instructor password')).toBeNull();
   });
 });

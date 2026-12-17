@@ -1,6 +1,7 @@
 /**
  * PhaseResults.tsx — what a student sees by default after the reveal: ONE
- * chart of how far each reach strayed from their own normal reach, split into
+ * chart of how far the displayed cursor strayed from a straight line on each
+ * reach (the standard way to plot adaptation; no baseline is subtracted), split into
  * the task's three phases, and for each phase what happened, what to look for
  * and why. It is a short learning exercise, so it explains three ideas
  * (baseline, adaptation, aftereffect) and nothing else. The detailed analysis
@@ -15,12 +16,12 @@
  */
 
 import { useMemo } from 'react';
-import type { PhaseName, PresetConfig } from '../../core/presets';
+import { otherCanonicalPreset, type PhaseName, type PresetConfig } from '../../core/presets';
 import type { SessionRecord } from '../../core/record';
 import { catchTrialNumbers, formatDeg } from '../presetText';
 import { ADJUSTMENT_CHOICES, ADJUSTMENT_QUESTION } from '../Reflection';
 import { VIZ, diamondPoints } from './chartTheme';
-import { deviationFromBaseline, type PhaseBand, type TrialPoint } from './model';
+import { deviationFromStraightLine, type PhaseBand, type TrialPoint } from './model';
 import { DeviationChart } from './TrialCharts';
 
 /** One phase of the task, as the chart labels it and the card below explains it. */
@@ -60,6 +61,14 @@ function rotationOf(preset: PresetConfig) {
   };
 }
 
+/** "about 1°" or "a few degrees": how much a gradual preset adds per reach. */
+function gradualStep(preset: PresetConfig | undefined): string {
+  const p = preset?.perturbation;
+  if (!p || p.kind !== 'gradual' || p.rampReaches < 2) return 'a few degrees';
+  const step = Math.abs(p.endDeg - p.startDeg) / (p.rampReaches - 1);
+  return step < 2 ? `about ${formatDeg(Math.round(step))}` : 'a few degrees';
+}
+
 /** The reveal in one sentence, in plain words. */
 export function revealSentence(preset: PresetConfig): string {
   const r = rotationOf(preset);
@@ -80,6 +89,8 @@ export function phaseGuide(session: SessionRecord, bands: PhaseBand[], hasBaseli
   const hidden = (phase: PhaseName) => preset.structure[phase].feedback === 'hidden';
   const catches = catchTrialNumbers(preset);
   const canonical = preset.kind === 'canonical';
+  const probe = preset.structure.adaptation.catchFeedback === 'hidden';
+  const other = otherCanonicalPreset(preset.id);
 
   const baseline = span('baseline');
   const perturbation = span('adaptation');
@@ -95,10 +106,12 @@ export function phaseGuide(session: SessionRecord, bands: PhaseBand[], hasBaseli
       happened: hidden('baseline')
         ? 'Nothing was changed. The cursor was hidden while you reached, so you could not correct along the way.'
         : 'Nothing was changed.',
-      lookFor: 'Dots scattered around the 0 line, with the running average close to it.',
+      lookFor: hasBaseline
+        ? 'Dots scattered around the 0 line, with the running average close to it.'
+        : 'Dots close to the 0 line (a straight path), with the running average near it.',
       why: hasBaseline
         ? 'These reaches are your baseline: your normal way of moving, habits included. The 0 line is their average, so the rest of the graph shows how far you moved away from your normal.'
-        : 'These reaches are your baseline: your normal way of moving, habits included.',
+        : 'These reaches are your baseline: your normal way of moving, habits included. Few people move in a perfectly straight line, so the average may sit a little off 0; compare the later phases with this level.',
       catchNote: null,
       contrast: null,
     },
@@ -123,11 +136,13 @@ export function phaseGuide(session: SessionRecord, bands: PhaseBand[], hasBaseli
       catchNote:
         catches.length === 0
           ? null
-          : `Catch ${catches.length === 1 ? 'trial' : 'trials'} (${listTrials(catches)}): the rotation was secretly switched off for one reach. If you had adapted, your hand was still compensating, so the cursor swung the other way: look for a dot ${r.against} 0.`,
+          : probe
+            ? `Catch ${catches.length === 1 ? 'trial' : 'trials'} (${listTrials(catches)}): the cursor was hidden and the rotation secretly switched off for one reach. If you had adapted, your hand was still compensating, so the reach went the other way: look for a dot ${r.against} 0 (it shows where the cursor would have gone).`
+            : `Catch ${catches.length === 1 ? 'trial' : 'trials'} (${listTrials(catches)}): the rotation was secretly switched off for one reach. If you had adapted, your hand was still compensating, so the cursor swung the other way: look for a dot ${r.against} 0.`,
       contrast: !canonical
         ? null
         : p.kind === 'sudden'
-          ? 'In the gradual version the rotation crept up a few degrees at a time, so each change caused only a small error.'
+          ? `In the gradual version the rotation crept up ${gradualStep(other)} at a time, so each change caused only a small error.`
           : `In the sudden version the full ${r.size} arrived at once, so the first rotated reaches went far off course.`,
     },
     {
@@ -188,7 +203,7 @@ function PhaseCard({ guide }: { guide: PhaseGuide }) {
 }
 
 export function PhaseResults({ session, points, bands }: { session: SessionRecord; points: TrialPoint[]; bands: PhaseBand[] }) {
-  const deviation = useMemo(() => deviationFromBaseline(points), [points]);
+  const deviation = useMemo(() => deviationFromStraightLine(points), [points]);
   const guides = useMemo(() => phaseGuide(session, bands, deviation.baselinePct !== null), [session, bands, deviation]);
   // The chart's block labels carry the same numbers and names as the cards below it.
   const chartBands = useMemo(

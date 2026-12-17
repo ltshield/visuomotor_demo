@@ -13,16 +13,16 @@
  *           there and hold still until the reach registers.
  *
  * Key exports: `EngineDriver`, `runScriptedSession`, `taskResultFrom`,
- * `scriptedSessionRecord`.
+ * `scriptedSessionRecord`, `scriptedV4SessionRecord`.
  */
 
 import { rotate, targetPosition, unitFromAngleDeg, type Vec2 } from './geometry';
 import { TrialEngine, type EngineConfig, type EngineTrial } from './engine';
 import { assignPreset } from './assignment';
-import type { PresetConfig } from './presets';
+import { GRADUAL_45_V4, QUICK_DEMO_45_V4, SUDDEN_45_V4, type PresetConfig } from './presets';
 import { buildSessionRecord, type SessionRecord } from './record';
-import type { TrialSpec } from './schedule';
-import { createSessionPlan, type TaskResult } from './session';
+import { generateSchedule, type TrialSpec } from './schedule';
+import { createSessionPlan, type SessionPlan, type TaskResult } from './session';
 
 const FRAME_MS = 16;
 
@@ -201,6 +201,40 @@ export function scriptedSessionRecord(
   });
   const { engine, driver } = runScriptedSession(plan.preset, plan.schedule, aimOffsetDeg);
   return buildSessionRecord(plan, taskResultFrom(engine, 1000, driver.t), null);
+}
+
+/**
+ * The same, but run under the retired 40-reach v4 protocol that the link code
+ * used to select (k7m2 sudden, p4x9 gradual, demo the 16-reach demo). The
+ * results logic is driven by the preset, not by a fixed layout, so many tests
+ * keep checking it against this well-known fixture: catch trials at 20 and 28,
+ * a hidden-cursor baseline and aftereffect, a ramp over 8 reaches.
+ */
+export function scriptedV4SessionRecord(
+  linkCode: V4LinkCode,
+  aimOffsetDeg: (trial: TrialSpec) => number,
+  seed = 77,
+): SessionRecord {
+  const plan = v4PlanFor(linkCode, seed, 'scripted-session');
+  const { engine, driver } = runScriptedSession(plan.preset, plan.schedule, aimOffsetDeg);
+  return buildSessionRecord(plan, taskResultFrom(engine, 1000, driver.t), null);
+}
+
+export type V4LinkCode = 'k7m2' | 'p4x9' | 'demo';
+
+/** A session plan for the retired v4 preset a link code used to select (see `scriptedV4SessionRecord`). */
+export function v4PlanFor(linkCode: V4LinkCode, seed = 77, sessionId = 'test-session'): SessionPlan {
+  const preset = { k7m2: SUDDEN_45_V4, p4x9: GRADUAL_45_V4, demo: QUICK_DEMO_45_V4 }[linkCode];
+  return {
+    sessionId,
+    preset,
+    assignment: { ...assignPreset(linkCode, () => 0), presetId: preset.id },
+    seed,
+    schedule: generateSchedule(preset, seed),
+    runNumber: 1,
+    previousPresetIds: [],
+    createdAtIso: '2026-11-14T15:30:00.000Z',
+  };
 }
 
 export function engineConfigFor(preset: PresetConfig, repeatOnTimeout = false): EngineConfig {

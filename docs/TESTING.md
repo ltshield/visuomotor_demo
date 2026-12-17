@@ -14,31 +14,31 @@ Four layers of checking, and one that still needs a person.
 
 ## Results (30 November 2026)
 
-### Unit tests: 625 passed, 0 failed (22 files)
+### Unit tests: 644 passed, 0 failed (22 files)
 
 | File | Tests | Covers |
 |---|---|---|
 | `src/core/geometry.test.ts` | 20 | Rotation and cursor transformation, compensation in all 8 directions, signed angles, circle-crossing interpolation |
-| `src/core/presets.test.ts` | 43 | Stable ids; frozen snapshots of v4 (current) and v3, v2 and v1 (retired); v4 = v3 + pin at the center; v3 = v2 + speed limit; canonical presets differ only in perturbation; arrival radius; `isTooSlow`; validation of bad presets |
+| `src/core/presets.test.ts` | 49 | Stable ids; frozen snapshots of v5 and the retired v4 (current) and v3, v2 and v1 (retired); v4 = v3 + pin at the center; v3 = v2 + speed limit; canonical presets differ only in perturbation; arrival radius; `isTooSlow`; validation of bad presets |
 | `src/core/custom.test.ts` | 36 | Custom protocols from instructor settings; canonical protection over every setting combination; frozen link codes; duration estimate |
-| `src/core/schedule.test.ts` | 44 | 8/24/8 structure, catch slots, gradual ramp (0° … 45° in 7 steps), ramp counter not advanced by catch trials, balance, no immediate repeats, seed reproducibility |
+| `src/core/schedule.test.ts` | 44 | Block structure (v4 fixture: 8/24/8), catch slots, gradual ramp (0° … 45° in 7 steps), ramp counter not advanced by catch trials, balance, no immediate repeats, seed reproducibility |
 | `src/core/engine.test.ts` | 79 | Center hold, pin at the center (the dot stays put, movement restarts the wait, tremor within the allowance does not, a pull-back after the jump home is absorbed and recorded, the first reach and resuming after a pause), the free-cursor rule of v3, anchoring, rotation, hold-to-register (visible and hidden cursor), arrival, the speed instruction ("too-slow" note from arrival until the next go cue; reaction time not judged; hidden reaches alike), timeouts, jump home, interruptions, timestamps, concealment of the view |
 | `src/core/analysis.test.ts` | 52 | Signed error in all directions, hand vs cursor, initial vs endpoint direction, lateral deviation and the whole-path error (signed mean: side kept, S-shapes cancel), path length and efficiency, sampling-rate independence, nulls with reasons |
 | `src/core/assignment.test.ts` | 18 | 50/50 assignment, link codes, custom links, seed override |
 | `src/core/record.test.ts` | 19 | Every field recorded, schema and app 2.3.0, metrics match the movement, interrupted and timed-out attempts kept |
 | `src/core/export.test.ts` | 24 | JSON round-trip, CSV contents and header, file names |
 | `src/core/classShare.test.ts` | 9 | The anonymous class summary: one entry per reach, both numbers, the "Too slow" flags and device answer (for cleaning), no samples/free text/computer details, accepted by the server's checks |
-| `src/server/classApi.test.ts` | 46 | Schema parity with `db/schema.sql`; storage (incl. the device answer and "Too slow" flags, NULL from older clients, never returned to the class view); atomic batches with roll-back; re-sending replaces; class full; class-code validation (optional section code, `ALL` reserved); the everyone view (every section and the unsectioned, each session once, capped, its own ETag); oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
+| `src/server/classApi.test.ts` | 53 | Schema parity with `db/schema.sql`; section codes created by instructors only (password, pause after a wrong one, unknown codes refused with a message, codes used before are kept); storage (incl. the device answer and "Too slow" flags, NULL from older clients, never returned to the class view); atomic batches with roll-back; re-sending replaces; class full; class-code validation (optional section code, `ALL` reserved); the everyone view (every section and the unsectioned, each session once, capped, its own ETag); oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
 | `src/input/pointerLock.test.ts` | 10 | Input axis sense, hardware sub-samples, timestamp guard |
-| `src/ui/concealment.test.tsx` | 22 | No revealing words on the welcome, task and reflection screens; identical task markup in both conditions |
+| `src/ui/concealment.test.tsx` | 23 | No revealing words on the welcome, task and reflection screens; identical task markup in both conditions |
 | `src/ui/TaskScreen.test.tsx` | 8 | Mouse events move the dot correctly; pause and resume; sound toggle |
 | `src/ui/route.test.ts` | 7 | `/instructor`, `/class/<CODE>`, `/class` as the everyone view, and the legacy hash addresses |
-| `src/ui/Instructor.test.tsx` | 25 | Preset selector, canonical protection, duration estimate, links, reference text (incl. the speed and centering rules), class-view set-up (everyone view link, section codes, `ALL`) |
+| `src/ui/Instructor.test.tsx` | 28 | Preset selector, canonical protection, duration estimate, links, reference text (incl. the speed and centering rules), class-view set-up (everyone view link, section codes, `ALL`) |
 | `src/ui/classClient.test.ts` | 10 | Every server answer, and a missing server, become a sentence; nothing throws |
 | `src/ui/class/model.test.ts` | 12 | Grouping by exact protocol (never pooled), mean and sample SD, per-student summaries, both measures, chart columns |
-| `src/ui/class/ClassView.test.tsx` | 10 | Invalid code, empty class, the everyone view, counts and means, path error only (no measure switch; initial direction still drawable from code), polling with the ETag, keeping data through a failed refresh, stopping on a site without a server |
+| `src/ui/class/ClassView.test.tsx` | 11 | Invalid code, empty class, the everyone view, counts and means, path error only (no measure switch; initial direction still drawable from code), polling with the ETag, keeping data through a failed refresh, stopping on a site without a server |
 | `src/ui/results/model.test.ts` | 57 | Chart numbers equal the recorded movement; path error of the seen path; deviation from the student's own baseline; the running average (5-reach window, within each phase only, catch trials left out, short windows at phase edges); aim vs arrival; catch callout |
-| `src/ui/results/ResultsPage.test.tsx` | 66 | The page students see by default: one-sentence reveal, a single chart with its running average, the three phase cards (sudden, gradual, Quick Demo and custom protocols), catch-trial note, strategy note, no detailed analysis, downloads and sharing. And the detailed view kept behind its switch: reveal facts, callout, explanations, debrief, tables, path-error chart, speed line, inspector |
+| `src/ui/results/ResultsPage.test.tsx` | 67 | The page students see by default: one-sentence reveal, a single chart with its running average, the three phase cards (sudden, gradual, Quick Demo and custom protocols), catch-trial note, strategy note, no detailed analysis, downloads and sharing. And the detailed view kept behind its switch: reveal facts, callout, explanations, debrief, tables, path-error chart, speed line, inspector |
 | `src/ui/results/ShareWithClass.test.tsx` | 8 | Opt-in only, never pre-filled, optional section code (blank or `ALL` shares with everyone only), validation, success and error messages, preview of what is sent, no sharing of a second run |
 
 ### Full browser runs

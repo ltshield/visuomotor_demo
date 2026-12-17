@@ -18,7 +18,7 @@
  */
 
 import type { ClassSession, WirePhase, WireTrial } from '../../core/classWire';
-import { GRADUAL_45_V4, SUDDEN_45_V4 } from '../../core/presets';
+import { GRADUAL_45_V5, SUDDEN_45_V5, type ProtocolStructure } from '../../core/presets';
 
 /** Most individual lines drawn per series; the mean and band always use every session. */
 export const MAX_LINES_PER_SERIES = 60;
@@ -177,6 +177,22 @@ function layoutOf(sessions: ClassSession[]): { trialCount: number; catchTrials: 
   return { trialCount, catchTrials: reference.trials.filter((t) => t.catch).map((t) => t.i + 1), bands };
 }
 
+/** Trial count, catch trials and phase bands of a protocol structure, for drawing a chart before anyone shares. */
+function emptyFrame(structure: ProtocolStructure): { trialCount: number; catchTrials: number[]; bands: ClassBand[] } {
+  const b = structure.baseline.trials;
+  const a = structure.adaptation.trials;
+  const trialCount = b + a + structure.aftereffect.trials;
+  return {
+    trialCount,
+    catchTrials: structure.adaptation.catchSlots.map((slot) => b + slot),
+    bands: [
+      { phase: 'baseline', label: PHASE_LABELS.baseline, firstTrial: 1, lastTrial: b },
+      { phase: 'adaptation', label: PHASE_LABELS.adaptation, firstTrial: b + 1, lastTrial: b + a },
+      { phase: 'aftereffect', label: PHASE_LABELS.aftereffect, firstTrial: b + a + 1, lastTrial: trialCount },
+    ],
+  };
+}
+
 /** Group a class's sessions into views, in the chosen measure. Pure. */
 export function buildClassModel(sessions: readonly ClassSession[], metric: ClassMetric = 'err'): ClassModel {
   const byPreset = new Map<string, ClassSession[]>();
@@ -186,35 +202,29 @@ export function buildClassModel(sessions: readonly ClassSession[], metric: Class
     byPreset.set(s.presetId, list);
   }
 
-  const sudden = byPreset.get(SUDDEN_45_V4.id) ?? [];
-  const gradual = byPreset.get(GRADUAL_45_V4.id) ?? [];
+  const sudden = byPreset.get(SUDDEN_45_V5.id) ?? [];
+  const gradual = byPreset.get(GRADUAL_45_V5.id) ?? [];
   const standardLayout = layoutOf([...sudden, ...gradual]);
-  // With nobody in yet, still draw the standard 40-trial frame so the projector shows an empty chart, not nothing.
-  const standardTrials = standardLayout.trialCount || 40;
+  // With nobody in yet, still draw the standard protocol's frame so the projector shows an empty chart, not nothing.
+  const frame = emptyFrame(SUDDEN_45_V5.structure);
+  const standardTrials = standardLayout.trialCount || frame.trialCount;
   const standard: ClassViewModel = {
     key: 'standard',
     metric,
     label: 'Standard versions: sudden and gradual',
     standard: true,
     series: [
-      buildSeries('sudden', SUDDEN_45_V4.id, 'Sudden 45°', 0, sudden, standardTrials, metric),
-      buildSeries('gradual', GRADUAL_45_V4.id, 'Gradual 0°→45°', 1, gradual, standardTrials, metric),
+      buildSeries('sudden', SUDDEN_45_V5.id, 'Sudden 45°', 0, sudden, standardTrials, metric),
+      buildSeries('gradual', GRADUAL_45_V5.id, 'Gradual 0°→45°', 1, gradual, standardTrials, metric),
     ],
     trialCount: standardTrials,
-    catchTrials: standardLayout.trialCount > 0 ? standardLayout.catchTrials : [20, 28],
-    bands:
-      standardLayout.bands.length > 0
-        ? standardLayout.bands
-        : [
-            { phase: 'baseline', label: PHASE_LABELS.baseline, firstTrial: 1, lastTrial: 8 },
-            { phase: 'adaptation', label: PHASE_LABELS.adaptation, firstTrial: 9, lastTrial: 32 },
-            { phase: 'aftereffect', label: PHASE_LABELS.aftereffect, firstTrial: 33, lastTrial: 40 },
-          ],
+    catchTrials: standardLayout.trialCount > 0 ? standardLayout.catchTrials : frame.catchTrials,
+    bands: standardLayout.bands.length > 0 ? standardLayout.bands : frame.bands,
     sessionCount: sudden.length + gradual.length,
   };
 
   const others: ClassViewModel[] = [...byPreset.entries()]
-    .filter(([presetId]) => presetId !== SUDDEN_45_V4.id && presetId !== GRADUAL_45_V4.id)
+    .filter(([presetId]) => presetId !== SUDDEN_45_V5.id && presetId !== GRADUAL_45_V5.id)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([presetId, list]) => {
       const layout = layoutOf(list);

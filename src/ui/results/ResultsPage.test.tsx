@@ -17,19 +17,24 @@ import { assignPreset } from '../../core/assignment';
 import { encodeSettings, type InstructorSettings } from '../../core/custom';
 import { buildSessionRecord } from '../../core/record';
 import { createSessionPlan } from '../../core/session';
-import { runScriptedSession, scriptedSessionRecord, taskResultFrom } from '../../core/testUtils';
+import { runScriptedSession, scriptedSessionRecord, scriptedV4SessionRecord, taskResultFrom } from '../../core/testUtils';
 import { catchInterpretation } from './CatchCallout';
 import { METRIC_INFO } from './InfoNote';
 import { catchCallout } from './model';
 import { ResultsPage } from './ResultsPage';
+import { DEVIATION_AXIS_TITLE } from './TrialCharts';
 
 vi.mock('../download', () => ({ downloadText: vi.fn() }));
 import { downloadText } from '../download';
 
 const aim = (t: TrialSpec) => (t.phase === 'baseline' ? 3 : t.phase === 'adaptation' ? -35 : -18);
-const sudden = scriptedSessionRecord('k7m2', aim);
-const gradual = scriptedSessionRecord('p4x9', aim);
-const demo = scriptedSessionRecord('demo', aim);
+const sudden = scriptedV4SessionRecord('k7m2', aim);
+const gradual = scriptedV4SessionRecord('p4x9', aim);
+const demo = scriptedV4SessionRecord('demo', aim);
+/** Today's protocols (v5): 80 reaches, cursor shown in training and aftereffect, catch probes at trials 59 and 63. */
+const sudden5 = scriptedSessionRecord('k7m2', aim);
+const gradual5 = scriptedSessionRecord('p4x9', aim);
+const demo5 = scriptedSessionRecord('demo', aim);
 
 /** A complete scripted session run through a custom link built from instructor settings. */
 function customSession(settings: InstructorSettings): SessionRecord {
@@ -46,9 +51,9 @@ function customSession(settings: InstructorSettings): SessionRecord {
 
 function renderPage(session: SessionRecord, detailed: boolean, onTryOther = vi.fn()) {
   const other =
-    session.preset.id === 'rotation-sudden-45-v4'
+    session.preset.id === 'rotation-sudden-45-v4' || session.preset.id === 'rotation-sudden-45-v5'
       ? 'Gradual 0°→45° rotation'
-      : session.preset.id === 'rotation-gradual-45-v4'
+      : session.preset.id === 'rotation-gradual-45-v4' || session.preset.id === 'rotation-gradual-45-v5'
         ? 'Sudden 45° rotation'
         : null;
   const view = render(<ResultsPage session={session} otherVersionLabel={other} onTryOther={onTryOther} detailed={detailed} />);
@@ -77,18 +82,24 @@ describe('the page students see (simple, the default)', () => {
   });
 
   it('reveals the version in one plain sentence, without the list of facts', () => {
-    const { text } = renderSimple(sudden);
+    const { text } = renderSimple(sudden5);
     expect(screen.getByTestId('revealed-condition').textContent).toBe('Sudden 45° rotation');
     expect(text()).toContain('Partway through, without any warning, the cursor’s movement was rotated 45° counterclockwise from your hand’s, all at once.');
     expect(document.querySelector('.facts')).toBeNull();
     expect(text()).not.toContain('Time taken');
   });
 
-  it('shows one chart, of deviation from the student’s normal reach, and none of the detailed analysis', () => {
-    const { container, text } = renderSimple(sudden);
+  it('shows one chart, of the displayed cursor’s deviation from a straight line, and none of the detailed analysis', () => {
+    const { container, text } = renderSimple(sudden5);
     expect(container.querySelectorAll('.viz-card')).toHaveLength(1);
-    expect(container.querySelector('#deviation-chart')?.textContent).toContain('How far each reach strayed from your normal path');
-    expect(text()).toContain('compared with your normal reaches (the 0 line)');
+    const chart = container.querySelector('#deviation-chart')?.textContent ?? '';
+    expect(chart).toContain('How far the cursor strayed from a straight line on each reach');
+    expect(chart).toContain('how far the displayed cursor’s path ran to the side of the straight line to the target, where 0 is a straight path');
+    expect(chart).toContain('Where the cursor was hidden, the dot shows where it would have gone.');
+    // No baseline is subtracted any more.
+    expect(text()).not.toContain('compared with your normal reaches');
+    // The vertical axis is named, to the left of the clockwise / counterclockwise key.
+    expect(DEVIATION_AXIS_TITLE.join(' ')).toBe('Deviation of displayed cursor from straight line (as a percentage of distance to target)');
     for (const gone of ['catch-callout', 'aim-vs-steering', 'speed-fact']) expect(screen.queryByTestId(gone)).toBeNull();
     for (const selector of ['#direction-error-chart', '#path-error-chart', '.summary-table', '.trial-table', '.path-panel', '#trial-inspector', '.results-toolbar', '.debrief', '.info-button']) {
       expect(container.querySelector(selector)).toBeNull();
@@ -96,7 +107,7 @@ describe('the page students see (simple, the default)', () => {
   });
 
   it('draws a running average through the dots and says what it is', () => {
-    const { container } = renderSimple(sudden);
+    const { container } = renderSimple(sudden5);
     const chart = container.querySelector('#deviation-chart')?.textContent ?? '';
     expect(chart).toContain('Running average of 5 reaches');
     expect(chart).toContain('The thick line is your running average over 5 reaches (catch trials left out)');
@@ -104,19 +115,21 @@ describe('the page students see (simple, the default)', () => {
   });
 
   it('explains the three phases in order, numbered as on the chart: what happened, what to look for, why', () => {
-    renderSimple(sudden);
+    renderSimple(sudden5);
     const cards = [1, 2, 3].map((n) => screen.getByTestId(`phase-${n}`).textContent ?? '');
     expect(cards[0]).toContain('Training (baseline)');
-    expect(cards[0]).toContain('Trials 1–8 · cursor hidden · no rotation');
-    expect(cards[0]).toContain('These reaches are your baseline');
+    expect(cards[0]).toContain('Trials 1–16 · cursor visible · no rotation');
+    expect(cards[0]).toContain('Dots close to the 0 line (a straight path)');
+    expect(cards[0]).toContain('Few people move in a perfectly straight line');
     expect(cards[1]).toContain('Perturbation');
-    expect(cards[1]).toContain('Trials 9–32 · cursor visible · rotated 45°');
+    expect(cards[1]).toContain('Trials 17–64 · cursor visible · rotated 45°');
     expect(cards[1]).toContain('A jump above 0 on the first rotated reaches');
     expect(cards[1]).toContain('That gradual adjustment is adaptation.');
     expect(cards[2]).toContain('Aftereffect');
-    expect(cards[2]).toContain('Trials 33–40 · cursor hidden · no rotation');
-    expect(cards[2]).toContain('The running average below 0, especially at first');
+    expect(cards[2]).toContain('Trials 65–80 · cursor visible · no rotation');
+    expect(cards[2]).toContain('The first reach or two below 0, then a quick return to 0.');
     expect(cards[2]).toContain('That leftover change is an aftereffect.');
+    expect(cards[2]).toContain('it washes out quickly');
     for (const card of cards) {
       expect(card).toContain('What happened');
       expect(card).toContain('Look for');
@@ -125,16 +138,19 @@ describe('the page students see (simple, the default)', () => {
   });
 
   it('explains the catch trials where they happen, and contrasts the other version in one line', () => {
-    renderSimple(sudden);
-    expect(screen.getByTestId('phase-catch-note').textContent).toContain('Catch trials (trials 20 and 28): the rotation was secretly switched off for one reach.');
-    expect(screen.getByTestId('phase-2').textContent).toContain('In the gradual version the rotation crept up a few degrees at a time');
+    renderSimple(sudden5);
+    expect(screen.getByTestId('phase-catch-note').textContent).toContain(
+      'Catch trials (trials 59 and 63): the cursor was hidden and the rotation secretly switched off for one reach.',
+    );
+    expect(screen.getByTestId('phase-catch-note').textContent).toContain('it shows where the cursor would have gone');
+    expect(screen.getByTestId('phase-2').textContent).toContain('In the gradual version the rotation crept up about 1° at a time');
   });
 
   it('describes the gradual ramp and what it means for the errors', () => {
-    renderSimple(gradual);
+    renderSimple(gradual5);
     const card = screen.getByTestId('phase-2').textContent ?? '';
     expect(card).toContain('rotated 0° → 45°');
-    expect(card).toContain('starting at 0° and growing to 45° over 8 reaches');
+    expect(card).toContain('starting at 0° and growing to 45° over 40 reaches');
     expect(card).toContain('the running average tends to stay closer to 0');
     expect(card).toContain('In the sudden version the full 45° arrived at once');
   });
@@ -177,27 +193,34 @@ describe('the page students see (simple, the default)', () => {
   });
 
   it('follows the Quick Demo’s shorter schedule', () => {
-    renderSimple(demo);
-    expect(screen.getByTestId('phase-1').textContent).toContain('Trials 1–4');
-    expect(screen.getByTestId('phase-2').textContent).toContain('Trials 5–12');
-    expect(screen.getByTestId('phase-catch-note').textContent).toContain('Catch trial (trial 10)');
-    expect(screen.getByTestId('phase-3').textContent).toContain('Trials 13–16');
+    renderSimple(demo5);
+    expect(screen.getByTestId('phase-1').textContent).toContain('Trials 1–8');
+    expect(screen.getByTestId('phase-2').textContent).toContain('Trials 9–32');
+    expect(screen.getByTestId('phase-catch-note').textContent).toContain('Catch trials (trials 29 and 31)');
+    expect(screen.getByTestId('phase-3').textContent).toContain('Trials 33–40');
+  });
+
+  it('describes a hidden-cursor aftereffect when a custom protocol asks for one', () => {
+    renderSimple(customSession({ schedule: 'sudden', angleDeg: 45, tier: 'standard', aftereffect: 'hidden', catchTrials: true }));
+    const after = screen.getByTestId('phase-3').textContent ?? '';
+    expect(after).toContain('cursor hidden');
+    expect(after).toContain('especially at first');
   });
 });
 
 describe('reveal', () => {
   it('names the condition and how the rotation was introduced (sudden)', () => {
-    const { text } = renderResults(sudden);
+    const { text } = renderResults(sudden5);
     expect(screen.getByTestId('revealed-condition').textContent).toBe('Sudden 45° rotation');
-    expect(text()).toContain('rotated +45° (counterclockwise) all at once, on every one of the 22 non-catch reaches');
+    expect(text()).toContain('rotated +45° (counterclockwise) all at once, on every one of the 46 non-catch reaches');
     expect(text()).toContain('It was set by the link you opened.');
   });
 
   it('describes the ramp for the gradual condition', () => {
-    const { text } = renderResults(gradual);
+    const { text } = renderResults(gradual5);
     expect(screen.getByTestId('revealed-condition').textContent).toBe('Gradual 0°→45° rotation');
-    expect(text()).toContain('grew from 0° to +45° (counterclockwise) in 7 equal steps of about 6.43°');
-    expect(text()).toContain('then stayed at +45° for the remaining 14');
+    expect(text()).toContain('grew from 0° to +45° (counterclockwise) in 39 equal steps of about 1.15°');
+    expect(text()).toContain('then stayed at +45° for the remaining 6');
   });
 
   it('says when the condition was assigned at random', () => {
@@ -419,8 +442,8 @@ describe('custom protocols', () => {
     expect(screen.getByTestId('revealed-condition').textContent).toBe('Custom: sudden 30° rotation');
     expect(text()).toContain('rotated +30° (counterclockwise) all at once');
     expect(text()).toContain('It was set by the link you opened, which your instructor set up.');
-    expect(text()).toContain('Custom protocol: rotation-sudden-30-custom-v4');
-    expect(text()).toContain('This was a custom protocol set up by your instructor (rotation-sudden-30-custom-v4)');
+    expect(text()).toContain('Custom protocol: rotation-sudden-30-custom-aehidden-v5');
+    expect(text()).toContain('This was a custom protocol set up by your instructor (rotation-sudden-30-custom-aehidden-v5)');
     expect(text()).toContain('should not be compared or pooled with theirs');
   });
 
@@ -459,8 +482,8 @@ describe('custom protocols', () => {
     expect(text()).toContain('those reaches were themselves washing the change out');
     expect(text()).not.toContain('the cursor hidden again');
     // The chart's block label reports the cursor as visible in the aftereffect block.
-    expect(text()).toContain('Baseline (trials 1–4).');
-    expect(text()).toContain('Aftereffect block (trials 13–16).');
+    expect(text()).toContain('Baseline (trials 1–8).');
+    expect(text()).toContain('Aftereffect block (trials 33–40).');
   });
 });
 

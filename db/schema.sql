@@ -1,7 +1,7 @@
 -- Visuomotor Learning Lab: anonymous class data (Cloudflare D1 / SQLite).
 --
--- Two tables. `sessions` has one row per shared session; `trial_errors` has one
--- row per reach of that session. Nothing here identifies a person: there are no
+-- Three tables. `sessions` has one row per shared session; `trial_errors` has one
+-- row per reach of that session; `classes` lists the section codes an instructor created. Nothing here identifies a person: there are no
 -- names, accounts, addresses, device details, movement traces or free text.
 --
 -- The API creates these tables itself the first time it runs (see
@@ -39,3 +39,11 @@ CREATE TABLE IF NOT EXISTS trial_errors (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sessions_class ON sessions(classCode);
+
+-- Section codes that exist. Only an instructor creates one (POST /api/classes with the
+-- instructor password, or by hand in the D1 console); a student can share only with an existing
+-- code, or with none (everyone view only). Codes already used in sessions are added automatically.
+CREATE TABLE IF NOT EXISTS classes (
+  code TEXT PRIMARY KEY,         -- upper-case letters and digits, max 20; never 'ALL'
+  createdAt TEXT NOT NULL        -- ISO timestamp set by the server
+);

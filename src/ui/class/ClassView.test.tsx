@@ -7,7 +7,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClassResponse, ClassSession } from '../../core/classWire';
-import { GRADUAL_45_V4, SUDDEN_45_V4 } from '../../core/presets';
+import { GRADUAL_45_V5, SUDDEN_45_V5 } from '../../core/presets';
 import type { FetchLike } from '../classClient';
 import { ClassView } from './ClassView';
 
@@ -64,7 +64,7 @@ describe('class view', () => {
   });
 
   it('the everyone view is titled Everyone and says no code is needed', async () => {
-    const fetchImpl = server(() => json({ ...response([session(SUDDEN_45_V4.id, -20)]), classCode: 'ALL' }));
+    const fetchImpl = server(() => json({ ...response([session(SUDDEN_45_V5.id, -20)]), classCode: 'ALL' }));
     render(<ClassView code="all" fetchImpl={fetchImpl} pollMs={60_000} />);
     expect(fetchImpl.mock.calls[0][0]).toBe('/api/class/ALL');
     expect(screen.getByTestId('class-code').textContent).toBe('Everyone');
@@ -74,7 +74,7 @@ describe('class view', () => {
 
   it('counts each version and reports the class means', async () => {
     const fetchImpl = server(() =>
-      json(response([session(SUDDEN_45_V4.id, -20), session(SUDDEN_45_V4.id, -30), session(GRADUAL_45_V4.id, -10)])),
+      json(response([session(SUDDEN_45_V5.id, -20), session(SUDDEN_45_V5.id, -30), session(GRADUAL_45_V5.id, -10)])),
     );
     render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} />);
     await waitFor(() => expect(screen.getByTestId('class-total').textContent).toBe('3'));
@@ -90,7 +90,7 @@ describe('class view', () => {
   });
 
   it('shows only the path error: there is no switch to another measure', async () => {
-    const fetchImpl = server(() => json(response([session(SUDDEN_45_V4.id, -20), session(SUDDEN_45_V4.id, -30)])));
+    const fetchImpl = server(() => json(response([session(SUDDEN_45_V5.id, -20), session(SUDDEN_45_V5.id, -30)])));
     render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} />);
     await waitFor(() => expect(screen.getByTestId('class-total').textContent).toBe('2'));
     expect(screen.queryByRole('button', { name: 'Initial direction' })).toBeNull();
@@ -100,7 +100,7 @@ describe('class view', () => {
   });
 
   it('can still draw the initial direction when asked to in code (switched off on screen)', async () => {
-    const fetchImpl = server(() => json(response([session(SUDDEN_45_V4.id, -20), session(SUDDEN_45_V4.id, -30)])));
+    const fetchImpl = server(() => json(response([session(SUDDEN_45_V5.id, -20), session(SUDDEN_45_V5.id, -30)])));
     render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} measure="err" />);
     await waitFor(() => expect(screen.getByTestId('class-total').textContent).toBe('2'));
     expect(screen.getByTestId('class-chart-title').textContent).toBe('Initial direction error on every trial');
@@ -109,7 +109,7 @@ describe('class view', () => {
 
   it('polls with the version it holds, and keeps the data when the server says nothing changed', async () => {
     const fetchImpl = server(
-      () => json(response([session(SUDDEN_45_V4.id, -20)]), 200, { etag: '"NEURO451-1-1"' }),
+      () => json(response([session(SUDDEN_45_V5.id, -20)]), 200, { etag: '"NEURO451-1-1"' }),
       () => new Response(null, { status: 304 }),
     );
     render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={25} />);
@@ -122,7 +122,7 @@ describe('class view', () => {
 
   it('keeps showing the last data when a refresh fails, says so, and keeps trying', async () => {
     const fetchImpl = server(
-      () => json(response([session(SUDDEN_45_V4.id, -20), session(GRADUAL_45_V4.id, -5)])),
+      () => json(response([session(SUDDEN_45_V5.id, -20), session(GRADUAL_45_V5.id, -5)])),
       () => {
         throw new TypeError('offline');
       },
@@ -146,11 +146,24 @@ describe('class view', () => {
   });
 
   it('offers a separate view for another protocol and never pools it with the standard versions', async () => {
-    const fetchImpl = server(() => json(response([session(SUDDEN_45_V4.id, -20), session('rotation-sudden-30-custom-v4', -99)])));
+    const fetchImpl = server(() => json(response([session(SUDDEN_45_V5.id, -20), session('rotation-sudden-30-custom-v5', -99)])));
     render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} />);
     await waitFor(() => expect(screen.getByLabelText('Protocol shown')).toBeTruthy());
     const options = [...(screen.getByLabelText('Protocol shown') as HTMLSelectElement).options].map((o) => o.textContent);
-    expect(options).toEqual(['Standard versions: sudden and gradual (1)', 'rotation-sudden-30-custom-v4 (1)']);
+    expect(options).toEqual(['Standard versions: sudden and gradual (1)', 'rotation-sudden-30-custom-v5 (1)']);
     expect(screen.getByTestId('class-catch-sudden').textContent).toContain('−10%');
+  });
+});
+
+describe('class view of a code nobody created', () => {
+  it('says so and points to the instructor page; the everyone view never does', async () => {
+    const unknown = server(() => json({ ...response([]), exists: false }));
+    render(<ClassView code="NEURO415" fetchImpl={unknown} pollMs={60_000} />);
+    await waitFor(() => expect(screen.getByTestId('class-unknown').textContent).toContain('No section with the code NEURO415 has been created'));
+    cleanup();
+    const known = server(() => json({ ...response([]), exists: true }));
+    render(<ClassView code="NEURO451" fetchImpl={known} pollMs={60_000} />);
+    await waitFor(() => expect(screen.getByTestId('class-total').textContent).toBe('0'));
+    expect(screen.queryByTestId('class-unknown')).toBeNull();
   });
 });

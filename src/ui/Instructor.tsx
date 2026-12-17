@@ -17,7 +17,7 @@
  * Key exports: `Instructor`, `CUSTOM_WARNING`.
  */
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { buildParticipantLink } from '../core/assignment';
 import { CLASS_CODE_MAX, EVERYONE_CODE, MAX_SESSIONS_PER_CLASS, normalizeClassCode } from '../core/classWire';
 import {
@@ -37,9 +37,9 @@ import {
 } from '../core/custom';
 import {
   CANONICAL_PRESETS,
-  GRADUAL_45_V4,
-  QUICK_DEMO_45_V4,
-  SUDDEN_45_V4,
+  GRADUAL_45_V5,
+  QUICK_DEMO_45_V5,
+  SUDDEN_45_V5,
   arrivalRadius,
   perturbedReachCount,
   targetHoldMsOf,
@@ -47,6 +47,7 @@ import {
   type PresetConfig,
 } from '../core/presets';
 import { catchTrialNumbers, describePerturbation, formatDeg, perturbedAngles } from './presetText';
+import { createClass, type FetchLike } from './classClient';
 import { classPath } from './route';
 
 /** The warning shown whenever the settings no longer describe a shipped preset. */
@@ -250,19 +251,19 @@ function LinksPanel({ settings, base }: { settings: InstructorSettings; base: st
       />
       <CopyableLink
         title="Sudden 45° link"
-        detail={`Every student who opens it gets ${SUDDEN_45_V4.id}.`}
-        url={buildParticipantLink(base, SUDDEN_45_V4.id)}
+        detail={`Every student who opens it gets ${SUDDEN_45_V5.id}.`}
+        url={buildParticipantLink(base, SUDDEN_45_V5.id)}
       />
       <CopyableLink
         title="Gradual 0°→45° link"
-        detail={`Every student who opens it gets ${GRADUAL_45_V4.id}.`}
-        url={buildParticipantLink(base, GRADUAL_45_V4.id)}
+        detail={`Every student who opens it gets ${GRADUAL_45_V5.id}.`}
+        url={buildParticipantLink(base, GRADUAL_45_V5.id)}
       />
-      {preset.id === QUICK_DEMO_45_V4.id && (
+      {preset.id === QUICK_DEMO_45_V5.id && (
         <CopyableLink
           title="Quick Demo link"
           detail="The 16-reach version selected above. Labelled as a demo for the student; not pooled with the standard versions."
-          url={buildParticipantLink(base, QUICK_DEMO_45_V4.id)}
+          url={buildParticipantLink(base, QUICK_DEMO_45_V5.id)}
         />
       )}
       {preset.kind === 'custom' && (
@@ -289,15 +290,27 @@ function LinksPanel({ settings, base }: { settings: InstructorSettings; base: st
 }
 
 /**
- * Class view set-up: the professor picks any code, tells the class, and opens
- * the class page on the projector. There is nothing to register: a code comes
- * into existence when the first student shares with it.
+ * Class view set-up: the professor creates a section code with the instructor
+ * password, tells the class, and opens the class page on the projector. Only a
+ * created code accepts shares; the everyone view needs no code.
  */
-function ClassPanel({ origin }: { origin: string }) {
+function ClassPanel({ origin, fetchImpl }: { origin: string; fetchImpl?: FetchLike }) {
   const [typed, setTyped] = useState('');
+  const [password, setPassword] = useState('');
+  const [creation, setCreation] = useState<
+    { kind: 'idle' } | { kind: 'sending' } | { kind: 'done'; code: string; created: boolean } | { kind: 'error'; message: string }
+  >({ kind: 'idle' });
   const code = normalizeClassCode(typed);
   const isEveryone = code === EVERYONE_CODE;
   const url = code ? `${origin}${classPath(code)}` : '';
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!code || isEveryone || creation.kind === 'sending') return;
+    setCreation({ kind: 'sending' });
+    const result = await createClass(code, password, fetchImpl);
+    setCreation(result.ok ? { kind: 'done', code: result.code, created: result.created } : { kind: 'error', message: result.message });
+  };
 
   return (
     <section className="card">
@@ -329,9 +342,9 @@ function ClassPanel({ origin }: { origin: string }) {
       <h3>A view for one section</h3>
       <ol className="plain-list">
         <li>
-          <strong>Choose a section code.</strong> Any letters and digits, up to {CLASS_CODE_MAX}, such as NEURO451
-          (but not {EVERYONE_CODE}, which is the everyone view). Use a new code for each section; there is nothing to
-          register.
+          <strong>Create a section code.</strong> Any letters and digits, up to {CLASS_CODE_MAX}, such as NEURO451
+          (but not {EVERYONE_CODE}, which is the everyone view), with the instructor password set when the site was
+          deployed. Students can share only with a code that has been created; a mistyped code is refused.
         </li>
         <li>
           <strong>Open the section view</strong> below and put it on the projector.
@@ -343,13 +356,16 @@ function ClassPanel({ origin }: { origin: string }) {
       </ol>
       <div className="setting">
         <label className="field-label" htmlFor="class-code-setup">
-          Class code
+          Section code
         </label>
         <input
           id="class-code-setup"
           type="text"
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+          onChange={(e) => {
+            setTyped(e.target.value);
+            setCreation({ kind: 'idle' });
+          }}
           maxLength={CLASS_CODE_MAX + 4}
           autoComplete="off"
           spellCheck={false}
@@ -362,6 +378,43 @@ function ClassPanel({ origin }: { origin: string }) {
           </p>
         )}
       </div>
+      {code && !isEveryone && (
+        <form className="setting create-class" onSubmit={create}>
+          <label className="field-label" htmlFor="instructor-password">
+            Instructor password
+          </label>
+          <div className="create-class-row">
+            <input
+              id="instructor-password"
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (creation.kind === 'error') setCreation({ kind: 'idle' });
+              }}
+              autoComplete="current-password"
+              style={{ maxWidth: 280 }}
+            />
+            <button type="submit" className="button" disabled={password === '' || creation.kind === 'sending'}>
+              {creation.kind === 'sending' ? 'Creating…' : `Create section ${code}`}
+            </button>
+          </div>
+          <div aria-live="polite">
+            {creation.kind === 'done' && (
+              <p className="share-success" role="status" data-testid="class-created">
+                {creation.created
+                  ? `Section ${creation.code} is ready. Students can now share with it.`
+                  : `Section ${creation.code} already exists. Students can share with it.`}
+              </p>
+            )}
+            {creation.kind === 'error' && (
+              <p className="share-error" role="alert" data-testid="class-create-error">
+                {creation.message}
+              </p>
+            )}
+          </div>
+        </form>
+      )}
       {code && (
         <>
           <CopyableLink
@@ -386,7 +439,7 @@ function ClassPanel({ origin }: { origin: string }) {
           in a separate view and are never averaged in.
         </li>
         <li>
-          A class code is not a password: anyone who knows it can share to it or open its view. The data is anonymous
+          A section code is not a password: anyone who knows it can share to it or open its view. The data is anonymous
           and holds nothing sensitive, but do not treat the code as private. A section code holds up to{' '}
           {MAX_SESSIONS_PER_CLASS} sessions, and each view draws at most {MAX_SESSIONS_PER_CLASS}.
         </li>
@@ -457,13 +510,13 @@ function PresetDefinition({ preset }: { preset: PresetConfig }) {
   );
 }
 
-export function Instructor() {
+export function Instructor({ fetchImpl }: { fetchImpl?: FetchLike } = {}) {
   const [revealed, setRevealed] = useState(false);
   const [settings, setSettings] = useState<InstructorSettings>({ ...DEFAULT_SETTINGS });
   const origin = window.location.origin;
   const base = `${origin}/`;
-  const g = SUDDEN_45_V4.geometry;
-  const t = SUDDEN_45_V4.timing;
+  const g = SUDDEN_45_V5.geometry;
+  const t = SUDDEN_45_V5.timing;
   const holdMs = targetHoldMsOf(t);
   const arrival = arrivalRadius(g, t);
   const selected = resolvePreset(settings);
@@ -498,14 +551,14 @@ export function Instructor() {
       </p>
       <h1>For instructors</h1>
       <p className="lede">
-        A 5 to 10 minute activity in which students experience a changed relationship between hand movement and cursor
+        A 10 to 15 minute activity in which students experience a changed relationship between hand movement and cursor
         movement, discover what happens when it is removed, and then inspect their own trajectories and errors. There
         are two standard versions that differ only in how the change is introduced.
       </p>
 
       <SettingsPanel settings={settings} onChange={setSettings} />
       <LinksPanel settings={settings} base={base} />
-      <ClassPanel origin={origin} />
+      <ClassPanel origin={origin} fetchImpl={fetchImpl} />
 
       <details className="reference">
         <summary>Protocol definitions and reference details</summary>
@@ -522,10 +575,10 @@ export function Instructor() {
           <PresetDefinition key={p.id} preset={p} />
         ))}
 
-        {selected.id !== QUICK_DEMO_45_V4.id && (
+        {selected.id !== QUICK_DEMO_45_V5.id && (
           <>
             <h2>Optional short version</h2>
-            <PresetDefinition preset={QUICK_DEMO_45_V4} />
+            <PresetDefinition preset={QUICK_DEMO_45_V5} />
           </>
         )}
 
@@ -591,8 +644,9 @@ export function Instructor() {
             </li>
             <li>
               <strong>Custom settings.</strong> Angle: {ANGLE_OPTIONS.map((a) => `${a}°`).join(', ')}. Trial count:
-              Quick uses four targets; Standard and Extended use eight. A gradual rotation ramps over the first{' '}
-              {TIERS.standard.rampReaches} rotated reaches ({TIERS.quick.rampReaches} in Quick) and then holds.
+              Quick, Standard and Extended have 40, 80 and 120 reaches to eight targets. A gradual rotation ramps over the
+              first {TIERS.standard.rampReaches} rotated reaches ({TIERS.quick.rampReaches} in Quick,{' '}
+              {TIERS.extended.rampReaches} in Extended), about 1° per reach, and then holds.
             </li>
             <li>
               <strong>Versioning.</strong> A preset id is never reused for different behaviour. Any change to a
@@ -642,7 +696,7 @@ export function Instructor() {
           <ul className="plain-list">
             <li>
               These are teaching defaults, not optimized research protocols. With only{' '}
-              {perturbedReachCount(SUDDEN_45_V4.structure)} rotated reaches, an individual student may show little or
+              {perturbedReachCount(SUDDEN_45_V5.structure)} rotated reaches, an individual student may show little or
               no measurable learning or aftereffect.
             </li>
             <li>One student’s data cannot establish a difference between the sudden and gradual versions.</li>

@@ -46,7 +46,7 @@ function checkEnvironment(): EnvironmentCheck {
 }
 
 /** Honest total-time ranges for each session length, including practice and reading the results. */
-const MINUTES: Record<TrialTier, string> = { quick: '3 to 5', standard: '5 to 10', extended: '8 to 12' };
+const MINUTES: Record<TrialTier, string> = { quick: '5 to 8', standard: '8 to 12', extended: '12 to 18' };
 
 interface WelcomeProps {
   /** True when the page was opened through the Quick Demo link. */
@@ -76,8 +76,7 @@ export function Welcome({ quickDemo, tier = quickDemo ? 'quick' : 'standard', on
         </p>
       )}
       <p className="lede">
-        A short reaching activity. You will make quick movements to targets with your mouse, then explore a recording
-        of your own movements. It takes about {MINUTES[tier]} minutes in total.
+        You will make quick movements to targets with your mouse, then explore a recording of your own movements. It takes about {MINUTES[tier]} minutes in total.
       </p>
 
       <section className="card">
@@ -92,10 +91,12 @@ export function Welcome({ quickDemo, tier = quickDemo ? 'quick' : 'standard', on
         </ul>
 
         <h2>What to expect</h2>
+        <p data-testid="read-first">Once you start there are no instructions on screen, so take a moment to read these.</p>
         <ul className="plain-list">
           <li>
-            A white dot replaces your normal pointer. You move it from a ring in the center out to a target and hold
-            it there; it then jumps back to the center for the next one.
+            A white dot replaces your normal pointer. To begin, move it into the ring in the center. When a target lights
+            up, move the dot onto it and <strong>hold it there until the target flashes</strong>. The dot then jumps back to
+            the center, and the next target lights up once your mouse is still.
           </li>
           <li>
             Make every reach the same way: <strong>one quick, smooth movement</strong> straight to the target, at about
@@ -105,7 +106,7 @@ export function Welcome({ quickDemo, tier = quickDemo ? 'quick' : 'standard', on
           </li>
           <li>
             At times the dot may behave differently, or disappear while you move. That is part of the activity, not a
-            malfunction. Just keep going.
+            malfunction. If it disappears, reach out to the lit target anyway and hold still until it flashes.
           </li>
           <li>
             The page captures your mouse while the activity runs. Press <kbd>Esc</kbd> at any time to get your normal

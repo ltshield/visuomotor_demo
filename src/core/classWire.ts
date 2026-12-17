@@ -26,8 +26,8 @@ export const CLASS_CODE_MAX = 20;
 /** A submission must describe a plausible session: between this many reaches... */
 export const MIN_TRIALS = 10;
 /** ...and this many. */
-export const MAX_TRIALS = 100;
-/** Largest request body the server will read (a 64-reach submission is about 5 KB). */
+export const MAX_TRIALS = 160;
+/** Largest request body the server will read (a 120-reach submission is about 11 KB). */
 export const MAX_BODY_BYTES = 64 * 1024;
 /** Most sessions one class code will hold or return (the everyone view returns at most this many too). */
 export const MAX_SESSIONS_PER_CLASS = 500;
@@ -114,6 +114,8 @@ export interface ClassSession {
 export interface ClassResponse {
   ok: true;
   classCode: string;
+  /** False when no instructor has created this section code (always true for the everyone view). Absent from older servers. */
+  exists?: boolean;
   /** Number of sessions returned. */
   count: number;
   sessions: ClassSession[];

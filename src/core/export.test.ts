@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { assignPreset } from './assignment';
 import { TrialEngine } from './engine';
 import {
   EVENTS_CSV_HEADER,
@@ -12,18 +11,12 @@ import {
 } from './export';
 import { buildSessionRecord, type SessionRecord } from './record';
 import type { TrialSpec } from './schedule';
-import { createSessionPlan } from './session';
-import { EngineDriver, engineConfigFor, taskResultFrom } from './testUtils';
+import { EngineDriver, engineConfigFor, taskResultFrom, v4PlanFor } from './testUtils';
 
 /** A gradual session containing one interrupted attempt (trial 12) and one timeout with no movement (trial 3). */
 function buildSession(sessionId = 'export-test'): SessionRecord {
-  const plan = createSessionPlan({
-    assignment: assignPreset('p4x9', () => 0),
-    seed: 99,
-    sessionId,
-    previousPresetIds: [],
-    now: new Date('2026-11-14T15:30:00.000Z'),
-  });
+  // The export logic is preset-driven; this uses the well-known 40-reach v4 fixture.
+  const plan = v4PlanFor('p4x9', 99, sessionId);
   const config = engineConfigFor(plan.preset);
   const engine = new TrialEngine<TrialSpec>(plan.schedule, config, { startTimeMs: 2000, initialCursor: { x: 40, y: -30 } });
   const driver = new EngineDriver(engine, config, 2000, plan.schedule);
@@ -76,7 +69,7 @@ describe('session JSON', () => {
   const parsed = JSON.parse(text) as SessionRecord;
 
   it('is valid JSON containing the whole session', () => {
-    expect(parsed.schemaVersion).toBe('2.3.0');
+    expect(parsed.schemaVersion).toBe('2.4.0');
     expect(parsed.sessionId).toBe('export-test');
     expect(parsed.preset).toEqual(session.preset);
     expect(parsed.assignment).toEqual(session.assignment);
