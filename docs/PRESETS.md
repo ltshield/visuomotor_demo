@@ -17,7 +17,7 @@ A visitor who opens the site with no code is assigned 50/50 at random between th
 
 | Version | What changed | Status |
 |---|---|---|
-| **v5** | Same trial rules as v4; new **structure**, following the course instructor's feedback: the cursor is **shown in training and in the aftereffect block** (textbook washout); catch trials are **no-feedback probes** (cursor hidden for that one reach, rotation off) placed while the rotation is at full size; lengths of **40 / 80 / 120** reaches (80 is the standard); the gradual rotation ramps over **40** of the 48 perturbation reaches, about 1° per reach, so that it goes unnoticed. | **Current** |
+| **v5** | Same trial rules as v4; new **structure**, following the course instructor's feedback: the cursor is **shown in training and in the aftereffect block** (textbook washout); catch trials are **no-feedback probes** (cursor hidden for that one reach, rotation off) placed while the rotation is at full size; lengths of **40 / 80 / 120** reaches (80 is the standard); the gradual rotation ramps over **40** of the 48 perturbation reaches, about 1° per reach, so that it goes unnoticed; and **no text at all during the task** (the speed limit is only flagged in the data). | **Current** |
 | v4 | As v3, plus **pin at the center**: between reaches the dot stays on the center whatever the mouse does, and the next target appears once the mouse has been still for 0.4 s (less than 3 units of movement). 40 reaches; cursor hidden in training and aftereffect; catch trials showed the unrotated cursor; gradual ramp over 8 reaches. | Retired |
 | v3 | As v2, plus a **speed instruction**: students are asked for one quick, smooth movement per reach, and a reach whose movement (onset → arrival) takes longer than 500 ms is followed by "Too slow". The reach still counts. Between reaches the dot moved freely and had to be kept inside the center ring. | Retired |
 | v2 | Reach onto the target and **hold** there for 400 ms until it registers; the cursor then jumps back to the center. No speed instruction. | Retired |
@@ -88,7 +88,7 @@ A gradual ramp spans 20 rotated reaches at Quick length, 40 at Standard and 60 a
 | | Input gain | 1 wu per CSS pixel of reported mouse movement |
 | Timing | Centered hold before the target appears | 400 ms |
 | | Hold on the target for the reach to register | 400 ms |
-| | Speed instruction: movement (onset → arrival) longer than this shows "Too slow" | 500 ms |
+| | Speed limit: a movement (onset → arrival) longer than this is flagged `tooSlow` (v3–v4 showed "Too slow"; v5 shows nothing) | 500 ms |
 | | Stillness before the next target: net mouse movement allowed during the 400 ms wait | 3 wu |
 | | Time allowed for a reach to register, from target onset | 6000 ms |
 | | Pause after each reach (the target pulses), before the cursor jumps home | 300 ms |
@@ -116,7 +116,7 @@ so a +45° rotation turns the cursor's path 45° counterclockwise from the hand'
 - **Anchor at go.** When the target lights, the virtual hand and the cursor are both placed exactly on the start position. The rotation therefore always pivots about the center.
 - **Hold to register.** With the cursor visible, the reach registers once the cursor has stayed inside the target circle for 400 ms; leaving it restarts the count. With the cursor hidden, the unseen hand only has to stay at least the arrival radius from the start, in **any** direction, for 400 ms. Direction is what hidden reaches measure (baseline bias, aftereffects), so it never decides whether they register.
 - **Arrival.** Separately, the first moment the hand reaches the arrival radius (222 wu) is recorded. Every metric stops there; settling onto the target and the hold are recorded but not analysed.
-- **Speed.** If the movement from onset to arrival took longer than 500 ms, "Too slow" shows until the next target lights and the attempt is saved with `tooSlow: true`. The reach still has to register and still counts.
+- **Speed.** If the movement from onset to arrival took longer than 500 ms, the attempt is saved with `tooSlow: true`. In v5 nothing is shown to the student (no text appears during the task; the start page asks for reaches of about half a second); v3 and v4 showed "Too slow". The reach still has to register and still counts.
 - **Jump home.** After the reach registers and the target pulses, the virtual hand and the cursor are placed back on the start. There is no return movement, so nothing rotated carries into the next trial and a hidden-cursor reach never reveals where it ended.
 - **Pinned at the center.** Once the dot is in the center ring (after the jump home, or when the student brings it there before the first reach) it stays on the exact center: moving the mouse no longer moves it. The next target appears after 400 ms during which the mouse moved less than 3 units in total (net), so a resting hand's tremor does not count but a pull back or a repositioned mouse restarts the wait. These movements are saved (`samples.preReach`) and never analysed.
 - **Time limit.** A reach that has not registered 6 s after the go cue times out and is not repeated. If the hand had arrived, its outward movement is still analysed.

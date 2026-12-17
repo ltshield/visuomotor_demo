@@ -14,7 +14,7 @@ Four layers of checking, and one that still needs a person.
 
 ## Results (30 November 2026)
 
-### Unit tests: 644 passed, 0 failed (22 files)
+### Unit tests: 643 passed, 0 failed (22 files)
 
 | File | Tests | Covers |
 |---|---|---|
@@ -28,9 +28,9 @@ Four layers of checking, and one that still needs a person.
 | `src/core/record.test.ts` | 19 | Every field recorded, schema and app 2.3.0, metrics match the movement, interrupted and timed-out attempts kept |
 | `src/core/export.test.ts` | 24 | JSON round-trip, CSV contents and header, file names |
 | `src/core/classShare.test.ts` | 9 | The anonymous class summary: one entry per reach, both numbers, the "Too slow" flags and device answer (for cleaning), no samples/free text/computer details, accepted by the server's checks |
-| `src/server/classApi.test.ts` | 53 | Schema parity with `db/schema.sql`; section codes created by instructors only (password, pause after a wrong one, unknown codes refused with a message, codes used before are kept); storage (incl. the device answer and "Too slow" flags, NULL from older clients, never returned to the class view); atomic batches with roll-back; re-sending replaces; class full; class-code validation (optional section code, `ALL` reserved); the everyone view (every section and the unsectioned, each session once, capped, its own ETag); oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
+| `src/server/classApi.test.ts` | 53 | Schema parity with `db/schema.sql`; section codes created on the instructor page (no password; unknown codes refused with a message; codes used before are kept); storage (incl. the device answer and "Too slow" flags, NULL from older clients, never returned to the class view); atomic batches with roll-back; re-sending replaces; class full; class-code validation (optional section code, `ALL` reserved); the everyone view (every section and the unsectioned, each session once, capped, its own ETag); oversized and malformed bodies; only the matching class returned; anonymity; opaque ETag and 304; adding the path-error column to an older database; no database configured |
 | `src/input/pointerLock.test.ts` | 10 | Input axis sense, hardware sub-samples, timestamp guard |
-| `src/ui/concealment.test.tsx` | 23 | No revealing words on the welcome, task and reflection screens; identical task markup in both conditions |
+| `src/ui/concealment.test.tsx` | 22 | No revealing words on the welcome, task and reflection screens; identical task markup in both conditions |
 | `src/ui/TaskScreen.test.tsx` | 8 | Mouse events move the dot correctly; pause and resume; sound toggle |
 | `src/ui/route.test.ts` | 7 | `/instructor`, `/class/<CODE>`, `/class` as the everyone view, and the legacy hash addresses |
 | `src/ui/Instructor.test.tsx` | 28 | Preset selector, canonical protection, duration estimate, links, reference text (incl. the speed and centering rules), class-view set-up (everyone view link, section codes, `ALL`) |
@@ -58,11 +58,11 @@ In every run the recorded initial direction matched the direction the simulated 
 
 On 17 November, before the results page was simplified, the same runs plus a General link at 1920 × 1080 also passed (509 checks), all of them sharing to a local D1 database.
 
-In the gradual runs the rotation applied on the first eight rotated reaches was 0.00, 6.43, 12.86, 19.29, 25.71, 32.14, 38.57, 45.00°, then 45° for the remaining 14. Besides the deliberately slow reach, 0 to 3 reaches per run were slow by chance (the simulated mouse occasionally stalls); in every run the note appeared after exactly the reaches recorded as too slow.
+In the gradual runs the rotation applied on the first eight rotated reaches was 0.00, 6.43, 12.86, 19.29, 25.71, 32.14, 38.57, 45.00°, then 45° for the remaining 14. Besides the deliberately slow reach, 0 to 3 reaches per run were slow by chance (the simulated mouse occasionally stalls); no note is shown for them (v5 shows no text during the task).
 
 The class-data API was also checked directly against the same local runtime: storing and replacing a session, an empty class, the 304 answer, invalid codes, malformed and oversized bodies, wrong methods, and the app's own pages at `/instructor` and `/class/<CODE>`. A database created from the earlier schema gained the new column automatically on first use.
 
-Each run opens the built site, checks that the welcome screen reveals nothing, completes the practice and every recorded trial, makes **one reach deliberately slowly** (checking that "Too slow" appears exactly after the reaches recorded as too slow), releases the mouse once mid-reach and resumes, answers the reflection questions, checks the results page (a single chart with the three phases labelled, one marker per analysed reach, a running average drawn in each phase, a card per phase saying what happened, what to look for and why, the catch trials named, the strategy note, a working tooltip, and none of the detailed analysis), downloads all three files, and compares the downloaded metrics with the directions the simulated participant actually aimed in, including the whole-path error of each straight reach. With `--class`, it then shares the session from the results page and checks it on the section view (path error, no other measure offered) and on the everyone view.
+Each run opens the built site, checks that the welcome screen reveals nothing, completes the practice and every recorded trial, makes **one reach deliberately slowly** (checking that it is flagged too slow in the data and that no text ever appears during the task), releases the mouse once mid-reach and resumes, answers the reflection questions, checks the results page (a single chart with the three phases labelled, one marker per analysed reach, a running average drawn in each phase, a card per phase saying what happened, what to look for and why, the catch trials named, the strategy note, a working tooltip, and none of the detailed analysis), downloads all three files, and compares the downloaded metrics with the directions the simulated participant actually aimed in, including the whole-path error of each straight reach. With `--class`, it then shares the session from the results page and checks it on the section view (path error, no other measure offered) and on the everyone view.
 
 **What these runs establish.** In real Chrome and Edge: Pointer Lock, trusted input, the trial engine, recording, analysis, results page and downloads agree with one another; the condition is not shown before the reveal; the speed note follows the recorded movement time; sharing works end to end through Cloudflare's runtime and D1.
 
@@ -97,10 +97,10 @@ Please run through this on an ordinary laptop with an ordinary mouse, in Chrome 
 **Practice**
 - [ ] Holding the dot in the center ring lights a target. Moving onto it and holding still makes it flash, then the dot jumps back to the center.
 - [ ] On the two hidden-dot practice reaches, reaching out to the target's distance and holding still registers the reach.
-- [ ] A deliberately slow reach shows "Too slow"; a normal quick reach does not.
+- [ ] No text appears on screen during the task (only the progress bar).
 
 **Recorded part**
-- [ ] With quick, smooth reaches, "Too slow" appears rarely. If it appears on most reaches that feel natural, the 500 ms limit is too strict for your mouse: note the movement times in the downloaded CSV and adjust `maxMovementMs` in a new preset version.
+- [ ] With quick, smooth reaches, few reaches are flagged `tooSlow` in the downloaded CSV. If most reaches that feel natural are flagged, the 500 ms limit is too strict for your mouse: note the movement times in the downloaded CSV and adjust `maxMovementMs` in a new preset version.
 - [ ] **Esc** shows the Paused card; **Resume** continues and repeats the reach.
 - [ ] Partway through, the dot starts going off to one side (sudden) or drifts gradually (gradual), with nothing announcing it.
 

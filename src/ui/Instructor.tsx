@@ -290,13 +290,13 @@ function LinksPanel({ settings, base }: { settings: InstructorSettings; base: st
 }
 
 /**
- * Class view set-up: the professor creates a section code with the instructor
- * password, tells the class, and opens the class page on the projector. Only a
- * created code accepts shares; the everyone view needs no code.
+ * Class view set-up: the professor creates a section code with one button,
+ * tells the class, and opens the class page on the projector. Only a created
+ * code accepts shares, so a student's typo never starts a stray class; the
+ * everyone view needs no code.
  */
 function ClassPanel({ origin, fetchImpl }: { origin: string; fetchImpl?: FetchLike }) {
   const [typed, setTyped] = useState('');
-  const [password, setPassword] = useState('');
   const [creation, setCreation] = useState<
     { kind: 'idle' } | { kind: 'sending' } | { kind: 'done'; code: string; created: boolean } | { kind: 'error'; message: string }
   >({ kind: 'idle' });
@@ -308,7 +308,7 @@ function ClassPanel({ origin, fetchImpl }: { origin: string; fetchImpl?: FetchLi
     e.preventDefault();
     if (!code || isEveryone || creation.kind === 'sending') return;
     setCreation({ kind: 'sending' });
-    const result = await createClass(code, password, fetchImpl);
+    const result = await createClass(code, fetchImpl);
     setCreation(result.ok ? { kind: 'done', code: result.code, created: result.created } : { kind: 'error', message: result.message });
   };
 
@@ -343,8 +343,8 @@ function ClassPanel({ origin, fetchImpl }: { origin: string; fetchImpl?: FetchLi
       <ol className="plain-list">
         <li>
           <strong>Create a section code.</strong> Any letters and digits, up to {CLASS_CODE_MAX}, such as NEURO451
-          (but not {EVERYONE_CODE}, which is the everyone view), with the instructor password set when the site was
-          deployed. Students can share only with a code that has been created; a mistyped code is refused.
+          (but not {EVERYONE_CODE}, which is the everyone view), and press Create. Students can share only with a code
+          that has been created, so a mistyped code is refused.
         </li>
         <li>
           <strong>Open the section view</strong> below and put it on the projector.
@@ -380,22 +380,8 @@ function ClassPanel({ origin, fetchImpl }: { origin: string; fetchImpl?: FetchLi
       </div>
       {code && !isEveryone && (
         <form className="setting create-class" onSubmit={create}>
-          <label className="field-label" htmlFor="instructor-password">
-            Instructor password
-          </label>
           <div className="create-class-row">
-            <input
-              id="instructor-password"
-              type="password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (creation.kind === 'error') setCreation({ kind: 'idle' });
-              }}
-              autoComplete="current-password"
-              style={{ maxWidth: 280 }}
-            />
-            <button type="submit" className="button" disabled={password === '' || creation.kind === 'sending'}>
+            <button type="submit" className="button" disabled={creation.kind === 'sending'}>
               {creation.kind === 'sending' ? 'Creating…' : `Create section ${code}`}
             </button>
           </div>
@@ -619,9 +605,10 @@ export function Instructor({ fetchImpl }: { fetchImpl?: FetchLike } = {}) {
             {t.maxMovementMs !== undefined && (
               <li data-testid="speed-rule">
                 <strong>Quick reaches.</strong> Students are asked for one quick, smooth movement per reach, straight to
-                the target at about the same pace each time, without stopping or adjusting partway. If the
-                movement from its start to arriving at the target takes longer than {t.maxMovementMs} ms, “Too slow”
-                appears until the next target lights. The reach still counts and is analysed. Slow reaches leave time
+                the target at about the same pace each time, without stopping or adjusting partway (on the start page;
+                no text appears during the task). A movement from its start to arriving at the target that takes
+                longer than {t.maxMovementMs} ms is flagged as too slow in the data (<code>tooSlow</code>), without telling the
+                student. The reach still counts and is analysed. Slow reaches leave time
                 to steer the cursor back mid-reach, which hides changes in aim and makes catch trials look unchanged.
               </li>
             )}

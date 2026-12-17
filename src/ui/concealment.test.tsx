@@ -9,7 +9,7 @@ import { GRADUAL_45_V5, SUDDEN_45_V5 } from '../core/presets';
 import { generateSchedule } from '../core/schedule';
 import { Instructor } from './Instructor';
 import { Reflection } from './Reflection';
-import { TASK_MESSAGES, TaskScreen } from './TaskScreen';
+import { TaskScreen } from './TaskScreen';
 import { Welcome } from './Welcome';
 
 /** Words that would give the design away if shown before the debrief. */
@@ -103,16 +103,14 @@ describe('Welcome screen', () => {
 });
 
 describe('Task screen', () => {
-  it('every on-screen instruction is neutral', () => {
-    for (const message of Object.values(TASK_MESSAGES)) {
-      expect(message).not.toMatch(REVEALING);
-    }
-  });
-
-  it('shows no running instructions, only the two notes that react to a reach', () => {
-    expect(Object.keys(TASK_MESSAGES).sort()).toEqual(['', 'timeout', 'too-slow']);
-    // Nothing still tells people to slice through a target.
-    for (const message of Object.values(TASK_MESSAGES)) expect(message).not.toMatch(/slice|through it/i);
+  it('shows no text while reaching: no instructions, no notes, nothing revealing', () => {
+    const { container } = render(
+      <TaskScreen preset={SUDDEN_45_V5} schedule={generateSchedule(SUDDEN_45_V5, 3)} onComplete={() => {}} onQuit={() => {}} />,
+    );
+    expect(container.querySelector('.task-message')).toBeNull();
+    const top = container.querySelector('.task-top')?.textContent ?? '';
+    expect(top).not.toMatch(REVEALING);
+    expect(top).not.toMatch(/too slow|time ran out|hold|move the dot/i);
   });
 
   it('the welcome page carries the instructions: hold on the target, the jump back, a hidden dot', () => {

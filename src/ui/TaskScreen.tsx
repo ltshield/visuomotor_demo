@@ -16,7 +16,11 @@
  * it is in the core's y-up workspace units and no other code converts axes.
  *
  * CONCEALMENT. Nothing here reads a trial's phase, rotation or catch flag.
- * The screen shows a target, a dot and a plain progress bar — nothing else.
+ * The screen shows a target, a dot and a plain progress bar — nothing else:
+ * NO TEXT appears while reaching (not even "Too slow" or a time-out note), as
+ * text that appears mid-movement cannot be read during a quick reach. The
+ * instructions are on the welcome page, read before starting. Slow reaches are
+ * still flagged in the data (	ooSlow).
  * The target's "holding" look and its confirmation pulse, like the two sounds,
  * come straight from the engine's neutral view and are the same on every trial
  * of every condition.
@@ -40,18 +44,6 @@ import { getSoundCues } from './sound';
 
 type Stage = 'practice' | 'ready' | 'experiment';
 type LockState = 'pending' | 'locked' | 'unlocked';
-
-/**
- * On-screen wording. Neutral by design: it never describes what will change or why.
- * Only two notes exist, both reacting to something the participant just did; the
- * instructions themselves are on the welcome page.
- */
-export const TASK_MESSAGES = {
-  '': '',
-  timeout: 'Time ran out on that reach. Move all the way out to the lit target and hold still there until it flashes.',
-  'too-slow': 'Too slow. Make the next reach one quick, smooth movement.',
-} as const;
-type MessageKey = keyof typeof TASK_MESSAGES;
 
 /** The engine operations this screen uses, common to the practice and experiment engines. */
 type RunningEngine = Pick<TrialEngine, 'handleMove' | 'tick' | 'interrupt' | 'resume' | 'getView'>;
@@ -84,7 +76,6 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
   const [lockState, setLockState] = useState<LockState>(() => (input.isLocked() ? 'locked' : 'pending'));
   const [everLocked, setEverLocked] = useState(() => input.isLocked());
   const [lockError, setLockError] = useState<string | null>(null);
-  const [messageKey, setMessageKey] = useState<MessageKey>('');
   const [practiceDone, setPracticeDone] = useState(0);
   /** True while the engine is paused (mouse released, or the window lost focus). */
   const [enginePaused, setEnginePaused] = useState(false);
@@ -146,7 +137,6 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
     let raf = 0;
 
     // --- drawing state, to avoid redundant DOM writes ---
-    let shownMessage: MessageKey = '';
     let shownTarget: number | null = null;
     let shownHolding = false;
     let shownConfirmed = false;
@@ -158,24 +148,6 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
     // --- display refresh estimate ---
     const frameGaps: number[] = [];
     let lastFrameMs = 0;
-
-    const showMessage = (key: MessageKey) => {
-      if (key === shownMessage) return;
-      shownMessage = key;
-      setMessageKey(key);
-    };
-
-    /**
-     * What practice shows: the same two notes as the recorded part and nothing
-     * else. Instructions are on the welcome page, read before starting; text
-     * appearing mid-movement cannot be read during a quick reach.
-     */
-    const practiceMessage = (view: EngineView): MessageKey => {
-      if (view.phase === 'feedback') return shownMessage; // leave the current line up during the pause
-      if (view.notice === 'timeout' && view.phase !== 'reach') return 'timeout';
-      if (view.notice === 'too-slow') return 'too-slow';
-      return '';
-    };
 
     const draw = (view: EngineView) => {
       const cursorEl = cursorRef.current;
@@ -239,7 +211,6 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
       stageNow = 'experiment';
       shownProgress = -1;
       setStage('experiment');
-      showMessage('');
     };
 
     const finishExperiment = (now: number) => {
@@ -295,7 +266,6 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
       }
 
       if (stageNow === 'practice') {
-        showMessage(practiceMessage(view));
         if (view.trialsCompleted !== shownPracticeDone) {
           shownPracticeDone = view.trialsCompleted;
           setPracticeDone(view.trialsCompleted);
@@ -307,14 +277,8 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
           active = null;
           stageNow = 'ready';
           setStage('ready');
-          showMessage('');
         }
       } else if (stageNow === 'experiment') {
-        // The only text ever shown during the recorded part: the time-out hint
-        // and the speed reminder. Both are the same in every condition.
-        showMessage(
-          view.notice === 'timeout' && view.phase !== 'reach' ? 'timeout' : view.notice === 'too-slow' ? 'too-slow' : '',
-        );
         if (view.phase === 'finished') finishExperiment(now);
       }
     };
@@ -401,9 +365,6 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
               : 'Practice complete'}
           </div>
         )}
-        <p className="task-message" aria-live="polite">
-          {TASK_MESSAGES[messageKey]}
-        </p>
       </div>
 
       <div className="task-stage">

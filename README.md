@@ -6,7 +6,7 @@ A 10–15 minute browser activity for an undergraduate neuromechanics course. St
 - **Instructors:** the instructor page (`/instructor`) gives the general link (random assignment), direct links to each condition, custom protocols, and a class view for the projector.
 - **No accounts.** Movements are recorded in the browser tab and can be downloaded as JSON and CSV. The only thing that ever leaves the browser is the anonymous class summary a student chooses to share (Cloudflare Pages Functions + D1; optional, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
-> **Status.** 644 unit tests pass, and complete simulated sessions pass in real Chrome, including creating a section code and sharing to a local Cloudflare D1 database. The v2 protocol was piloted with real participants and v4 was tried by the course instructor; the current **v5** protocol (80 reaches, cursor shown in training and aftereffect, no-feedback catch probes, a slow gradual ramp) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
+> **Status.** 643 unit tests pass, and complete simulated sessions pass in real Chrome, including creating a section code and sharing to a local Cloudflare D1 database. The v2 protocol was piloted with real participants and v4 was tried by the course instructor; the current **v5** protocol (80 reaches, cursor shown in training and aftereffect, no-feedback catch probes, a slow gradual ramp) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
 
 ## Start here
 
@@ -43,7 +43,7 @@ npm run dev          # development server at http://localhost:5173/
 
 **Flow:** Welcome → Practice and Experiment → three optional questions → Results (with optional class sharing). Separate pages: the instructor page (`/instructor`) and the class view (`/class/<CODE>`).
 
-**Each reach:** the dot waits pinned at the center (moving the mouse cannot push it away) until the mouse has been still for 0.4 s; a target lights; make one quick, smooth movement to it and hold the dot inside it for 400 ms until it flashes; the dot jumps back to the center and stays there for the next reach. A movement that takes longer than 500 ms is followed by "Too slow" (it still counts). With the cursor hidden, the hand only has to stay at the target's distance, in any direction.
+**Each reach:** the dot waits pinned at the center (moving the mouse cannot push it away) until the mouse has been still for 0.4 s; a target lights; make one quick, smooth movement to it and hold the dot inside it for 400 ms until it flashes; the dot jumps back to the center and stays there for the next reach. No text appears while reaching; a movement that takes longer than 500 ms is silently flagged as too slow in the data (it still counts). With the cursor hidden, the hand only has to stay at the target's distance, in any direction.
 
 **Two standard conditions**, identical except for how the rotation is introduced:
 
@@ -60,7 +60,7 @@ Both run 16 training reaches, 48 perturbation slots and 16 aftereffect reaches, 
 
 The full analysis from earlier versions (catch-trial callout, rotation timeline, initial-direction and path-error charts, tables, path overlays, single-reach inspector, long debrief) is still in the code, switched off: `ResultsPage` takes a `detailed` prop, false by default, and its tests render both versions. Pass `detailed` in `App.tsx` to show it again.
 
-**Class views** (for the projector). `/class/ALL` (or just `/class`) shows everyone who has shared; `/class/<CODE>` shows one section, i.e. the students who also typed that section code (optional when sharing; only codes an instructor created with the instructor password are accepted). Each session is stored once, so a student in a section appears in both views without being counted twice. One thin line per student, the mean and ±1 SD for each version, catch trials marked, all as path error, refreshing every 15 seconds. Descriptive only, and anonymous by design.
+**Class views** (for the projector). `/class/ALL` (or just `/class`) shows everyone who has shared; `/class/<CODE>` shows one section, i.e. the students who also typed that section code (optional when sharing; only codes created on the instructor page are accepted). Each session is stored once, so a student in a section appears in both views without being counted twice. One thin line per student, the mean and ±1 SD for each version, catch trials marked, all as path error, refreshing every 15 seconds. Descriptive only, and anonymous by design.
 
 ## How the code is organised
 

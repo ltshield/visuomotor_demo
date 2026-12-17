@@ -245,7 +245,7 @@ describe('reference details', () => {
     expect(text).toContain('in any direction');
     expect(text).toContain('the cursor jumps straight back to the center');
     expect(text).toContain('first arrival at 222 units from the center');
-    expect(screen.getByTestId('speed-rule').textContent).toContain('takes longer than 500 ms, “Too slow” appears');
+    expect(screen.getByTestId('speed-rule').textContent).toContain('longer than 500 ms is flagged as too slow in the data (tooSlow), without telling the');
     expect(screen.getByTestId('center-rule').textContent).toContain('The next target lights once the mouse has been still for 400 ms');
   });
 });
@@ -303,31 +303,36 @@ describe('creating a section code', () => {
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const sectionField = () => screen.getByLabelText('Section code') as HTMLInputElement;
 
-  it('asks for the instructor password and creates the typed code', async () => {
+  it('creates the typed code with one button, no password', async () => {
     const fetchImpl = vi.fn<FetchLike>(async () => json({ ok: true, code: 'NEURO451', created: true }));
     openPanel(fetchImpl);
     fireEvent.change(sectionField(), { target: { value: 'neuro451' } });
-    const create = screen.getByRole('button', { name: 'Create section NEURO451' }) as HTMLButtonElement;
-    expect(create.disabled).toBe(true); // no password yet
-    fireEvent.change(screen.getByLabelText('Instructor password'), { target: { value: 'secret phrase' } });
-    fireEvent.click(create);
+    expect(screen.queryByLabelText(/password/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create section NEURO451' }));
     await waitFor(() => expect(screen.getByTestId('class-created').textContent).toBe('Section NEURO451 is ready. Students can now share with it.'));
     expect(fetchImpl.mock.calls[0][0]).toBe('/api/classes');
-    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({ code: 'NEURO451', password: 'secret phrase' });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({ code: 'NEURO451' });
   });
 
-  it('shows the server’s reason when the password is wrong', async () => {
-    const fetchImpl = vi.fn<FetchLike>(async () => json({ ok: false, error: { code: 'wrong_password', message: 'That instructor password is not right.' } }, 403));
-    openPanel(fetchImpl);
+  it('says when the code already exists, and shows the server’s reason when it fails', async () => {
+    const exists = vi.fn<FetchLike>(async () => json({ ok: true, code: 'NEURO451', created: false }));
+    openPanel(exists);
     fireEvent.change(sectionField(), { target: { value: 'NEURO451' } });
-    fireEvent.change(screen.getByLabelText('Instructor password'), { target: { value: 'nope' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create section NEURO451' }));
-    await waitFor(() => expect(screen.getByTestId('class-create-error').textContent).toBe('That instructor password is not right.'));
+    await waitFor(() => expect(screen.getByTestId('class-created').textContent).toBe('Section NEURO451 already exists. Students can share with it.'));
+    cleanup();
+    const down = vi.fn<FetchLike>(async () =>
+      json({ ok: false, error: { code: 'not_configured', message: 'Class sharing has not been set up on this site: no database is connected.' } }, 503),
+    );
+    openPanel(down);
+    fireEvent.change(sectionField(), { target: { value: 'NEURO451' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create section NEURO451' }));
+    await waitFor(() => expect(screen.getByTestId('class-create-error').textContent).toContain('no database is connected'));
   });
 
   it('offers no create button for ALL, the everyone view', () => {
     openPanel();
     fireEvent.change(sectionField(), { target: { value: 'all' } });
-    expect(screen.queryByLabelText('Instructor password')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Create section/ })).toBeNull();
   });
 });

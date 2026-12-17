@@ -1,6 +1,5 @@
 /**
- * POST /api/classes — create a section code (instructors only: needs the
- * instructor password, the INSTRUCTOR_KEY secret).
+ * POST /api/classes — create a section code (offered on the instructor page).
  *
  * Cloudflare Pages Function. The file's path is its address; all logic is in
  * src/server/classApi.ts, where it is unit-tested.

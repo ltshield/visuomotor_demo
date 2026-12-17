@@ -28,7 +28,6 @@
  *   --class NEURO451                     also share the session with this section code from the results page
  *                                        (creating the code first if needed) and check both class views. Needs a
  *                                        server with the class API: npm run preview:class (then --url http://127.0.0.1:8788/)
- *   --instructor-key KEY                 the instructor password that server was started with (default local-instructor-key)
  *   --headed                             show the browser window (it will capture your real mouse while focused)
  *   --width 1366 --height 768            viewport size
  *   --out e2e/output                     where screenshots, downloads and the report go
@@ -130,9 +129,11 @@ const browser = await chromium.launch({ channel, headless: !flag('headed') });
 const context = await browser.newContext({ viewport, acceptDownloads: true });
 const page = await context.newPage();
 const pageErrors = [];
+/** Set while the test deliberately shares to a code nobody created: the browser logs that refusal (404) as a console error. */
+let expectRefusal = false;
 page.on('pageerror', (e) => pageErrors.push(e.message));
 page.on('console', (m) => {
-  if (m.type() === 'error') pageErrors.push(`console.error: ${m.text()}`);
+  if (m.type() === 'error' && !(expectRefusal && /status of 404/.test(m.text()))) pageErrors.push(`console.error: ${m.text()}`);
 });
 
 const startedAt = Date.now();
@@ -327,7 +328,7 @@ try {
   }
   console.log(`  completed ${log.length} trials`);
   check('nothing revealing was shown during the task', !revealedDuringTask);
-  check('a slow reach is followed by "Too slow" on screen', slowNoteShown);
+  check('no note appears after a slow reach: no text at all during the task', !slowNoteShown);
   check('pulling the mouse back after a reach leaves the dot pinned at the center', pinnedAfterPull === true);
   check('a neutral progress bar was shown', sawProgressBar);
   check('one mid-reach interruption was exercised', interruptionDone);
@@ -514,7 +515,7 @@ try {
   check('the preset asks for quick reaches (500 ms)', limitMs === 500, `${limitMs} ms`);
   check('every analysed reach has a speed verdict that matches its movement time', finals.every((t) => t.tooSlow === t.metrics.movementDurationMs > limitMs), `${finals.filter((t) => t.tooSlow).length} slow`);
   check('the deliberately slow reach is recorded as too slow, and still counts', finals[SLOW_TRIAL - 1].tooSlow === true && finals[SLOW_TRIAL - 1].valid && finals[SLOW_TRIAL - 1].holdCompleted, `${finals[SLOW_TRIAL - 1].metrics.movementDurationMs.toFixed(0)} ms`);
-  check('"Too slow" appeared after exactly the reaches recorded as too slow', finals.every((t, i) => t.tooSlow === log[i].slowNote));
+  check('no "Too slow" text ever appeared, though slow reaches are flagged in the data', log.every((entry) => !entry.slowNote) && finals.some((t) => t.tooSlow));
   check('the dot seen after the outward movement matched the recorded cursor direction on arrival', finals.every((t, i) => log[i].cursorErrorDeg === null || Math.abs(log[i].cursorErrorDeg - t.metrics.cursor.endpointDirectionErrorDeg) < 0.6));
   // Steering onto the target afterwards must not leak into the metrics: path length stops at arrival.
   check('path metrics stop at arrival, before the steering and the hold', finals.every((t) => t.metrics.hand.pathLength < arrivalRadius * 1.02 && t.crossing.sampleIndex < t.samples.reach.tMs.length));
@@ -537,16 +538,15 @@ try {
     // Needs a server with the class API and an instructor password: `npm run preview:class`.
     await shareField.fill(classCode.toLowerCase());
     // A code nobody created is refused, with a sentence the student can act on, and nothing is sent.
-    const instructorKey = option('instructor-key', 'local-instructor-key');
     const known = (await (await context.request.get(`${server.url}api/class/${classCode}`)).json()).exists;
     if (!known) {
+      expectRefusal = true;
       await page.getByRole('button', { name: 'Share anonymously' }).click();
       const refused = await page.getByTestId('share-error').innerText({ timeout: 10000 }).catch(() => '');
+      expectRefusal = false;
       check('sharing to a code nobody created is refused and says why', refused.startsWith(`There is no section with the code ${classCode.toUpperCase()}.`), refused);
-      // The instructor creates it (as the instructor page does), with the password.
-      const wrong = await context.request.post(`${server.url}api/classes`, { data: { code: classCode, password: 'not the password' } });
-      check('creating a code with the wrong password is refused', wrong.status() === 403, `${wrong.status()}`);
-      const created = await context.request.post(`${server.url}api/classes`, { data: { code: classCode, password: instructorKey } });
+      // The instructor creates it, as the instructor page's button does (no password).
+      const created = await context.request.post(`${server.url}api/classes`, { data: { code: classCode } });
       check('the instructor creates the section code', created.status() === 200 && (await created.json()).code === classCode.toUpperCase(), `${created.status()}`);
       await shareField.fill(classCode.toLowerCase()); // editing clears the message
     }

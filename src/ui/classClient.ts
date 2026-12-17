@@ -72,14 +72,14 @@ export async function submitToClass(submission: ClassSubmission, fetchImpl: Fetc
 
 export type CreateClassResult = { ok: true; code: string; created: boolean } | { ok: false; code: string; message: string };
 
-/** Create a section code with the instructor password. Never throws. */
-export async function createClass(code: string, password: string, fetchImpl: FetchLike = fetch): Promise<CreateClassResult> {
+/** Create a section code (the instructor page's button). Never throws. */
+export async function createClass(code: string, fetchImpl: FetchLike = fetch): Promise<CreateClassResult> {
   let response: Response;
   try {
     response = await fetchImpl('/api/classes', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ code, password }),
+      body: JSON.stringify({ code }),
     });
   } catch {
     return { ok: false, code: 'network', message: UNREACHABLE };

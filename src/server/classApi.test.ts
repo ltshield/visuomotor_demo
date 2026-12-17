@@ -700,15 +700,12 @@ describe('end to end: a real session, shared and read back', () => {
   });
 });
 
-describe('section codes are created by instructors only', () => {
-  const create = (body: unknown, env: Parameters<typeof handleCreateClass>[1], slept: number[] = []) =>
+describe('section codes are created on the instructor page', () => {
+  const create = (body: unknown, env: Parameters<typeof handleCreateClass>[1]) =>
     handleCreateClass(
       new Request(`${ORIGIN}/api/classes`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
       env,
       clock(),
-      async (ms) => {
-        slept.push(ms);
-      },
     );
 
   it('refuses a share to a code nobody created, says why, and stores nothing', async () => {
@@ -731,33 +728,26 @@ describe('section codes are created by instructors only', () => {
     expect(res.status).toBe(200);
   });
 
-  it('is switched off until an instructor password is configured', async () => {
-    await expectError(await create({ code: 'NEURO451', password: 'x' }, { DB: createTestD1() }), 503, 'no_instructor_key');
-    await expectError(await create({ code: 'NEURO451', password: '' }, { DB: createTestD1(), INSTRUCTOR_KEY: '  ' }), 503, 'no_instructor_key');
-  });
-
-  it('refuses a wrong password, after a pause, and creates nothing', async () => {
-    const db = createTestD1();
-    const slept: number[] = [];
-    for (const password of ['wrong', '', 'correct horse battery stapl', 42]) {
-      await expectError(await create({ code: 'NEURO451', password }, { DB: db, INSTRUCTOR_KEY: 'correct horse battery staple' }, slept), 403, 'wrong_password', 'password');
-    }
-    expect(slept).toEqual([600, 600, 600, 600]);
-    expect(db.statementsRun).toBe(0);
+  it('needs no password: a code is enough', async () => {
+    const res = await create({ code: 'neuro451' }, { DB: createTestD1() });
+    expect(await res.json()).toEqual({ ok: true, code: 'NEURO451', created: true });
   });
 
   it('checks the code: letters and digits only, and never ALL', async () => {
-    const env = { DB: createTestD1(), INSTRUCTOR_KEY: 'pw' };
-    await expectError(await create({ code: 'NEURO 451', password: 'pw' }, env), 400, 'invalid_class_code', 'code');
-    await expectError(await create({ code: 'all', password: 'pw' }, env), 400, 'reserved_class_code', 'code');
+    const env = { DB: createTestD1() };
+    await expectError(await create({ code: 'NEURO 451' }, env), 400, 'invalid_class_code', 'code');
+    await expectError(await create({ code: 'all' }, env), 400, 'reserved_class_code', 'code');
+    await expectError(await create({}, env), 400, 'invalid_class_code', 'code');
+  });
+
+  it('says so when there is no database', async () => {
+    await expectError(await create({ code: 'NEURO451' }, {}), 503, 'not_configured');
   });
 
   it('creates a code once (pressing again is harmless), after which students can share with it', async () => {
     const db = createTestD1();
-    const env = { DB: db, INSTRUCTOR_KEY: 'pw' };
-    const first = await create({ code: 'neuro451', password: 'pw' }, env);
-    expect(await first.json()).toEqual({ ok: true, code: 'NEURO451', created: true });
-    expect(await (await create({ code: 'NEURO451', password: 'pw' }, env)).json()).toEqual({ ok: true, code: 'NEURO451', created: false });
+    expect(await (await create({ code: 'NEURO451' }, { DB: db })).json()).toEqual({ ok: true, code: 'NEURO451', created: true });
+    expect(await (await create({ code: 'neuro451' }, { DB: db })).json()).toEqual({ ok: true, code: 'NEURO451', created: false });
     const res = await handleSubmit(post(submission({ classCode: 'neuro451' })), { DB: db });
     expect(res.status).toBe(200);
   });
@@ -767,10 +757,10 @@ describe('section codes are created by instructors only', () => {
     const before = await handleClassGet(get('NEURO451'), { DB: db }, 'NEURO451');
     expect(((await before.json()) as ClassResponse).exists).toBe(false);
     const etag = before.headers.get('etag')!;
-    await create({ code: 'NEURO451', password: 'pw' }, { DB: db, INSTRUCTOR_KEY: 'pw' });
+    await create({ code: 'NEURO451' }, { DB: db });
     const after = await handleClassGet(get('NEURO451', { 'if-none-match': etag }), { DB: db }, 'NEURO451');
     expect(after.status).toBe(200);
     expect(((await after.json()) as ClassResponse).exists).toBe(true);
-    expect(((await readClass(db, 'ALL')) as ClassResponse).exists).toBe(true);
+    expect((await readClass(db, 'ALL')).exists).toBe(true);
   });
 });

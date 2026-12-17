@@ -86,7 +86,7 @@ export const CONVENTIONS = {
   registering:
     'A reach registers (holdCompleted) when the target zone has been occupied continuously for preset.timing.targetHoldMs. Visible cursor: the cursor centre inside the target circle. Hidden cursor: the unseen hand at least crossing.radius from the start, in any direction.',
   speed:
-    'Participants were asked for quick, smooth reaches. tooSlow is true when movement onset to arrival took longer than preset.timing.maxMovementMs; the participant was then shown "Too slow". Such reaches are kept and analysed like any other. Null when the preset has no speed instruction or the hand never arrived.',
+    'Participants were asked for quick, smooth reaches. tooSlow is true when movement onset to arrival took longer than preset.timing.maxMovementMs. Up to v4 the participant was then shown "Too slow"; from v5 nothing is shown during the task (the instruction is on the start page). Such reaches are kept and analysed like any other. Null when the preset has no speed instruction or the hand never arrived.',
   centering:
     'Between reaches. With preset.timing.centerStillWu set (v4), once the cursor is in the start circle it is held on the exact centre, and the next target appears after preset.timing.holdMs in which the mouse moved less than centerStillWu (net); more movement restarts the count. Movement before the go cue is recorded in samples.preReach (dx, dy; the virtual hand stays at the centre) and is never used by any metric. Without it, the cursor moved freely and had to stay inside the start circle.',
   catchTrials:

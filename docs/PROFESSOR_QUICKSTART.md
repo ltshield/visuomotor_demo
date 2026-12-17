@@ -28,15 +28,15 @@ A laptop or desktop, a **physical mouse** (trackpads work poorly), **Chrome or E
 | **Everyone** | https://visuomotor-lab.pages.dev/class/ALL | Every student who has shared, from any section or none |
 | **One section** | https://visuomotor-lab.pages.dev/class/NEURO451 | Only the students who typed that section code |
 
-A **section code** is any letters and digits you choose, up to 20, such as `NEURO451` (not `ALL`). **You create it** on the instructor page with the instructor password (set when the site was deployed; ask whoever manages it). Students can share only with a code that exists: a mistyped code is refused with a message telling them to check it. A student who types a section code appears in both views; each session is stored once, so nobody is counted twice. A student who shares without a code appears only in the everyone view.
+A **section code** is any letters and digits you choose, up to 20, such as `NEURO451` (not `ALL`). **You create it** on the instructor page: type it and press **Create section …** (nothing else to set up). Students can share only with a code that exists: a mistyped code is refused with a message telling them to check it. A student who types a section code appears in both views; each session is stored once, so nobody is counted twice. A student who shares without a code appears only in the everyone view.
 
 The views refresh every 15 seconds. Open one when you want to look and close it afterwards rather than leaving it open all day: each open view keeps asking the server for updates, and the site runs on a free plan with daily limits (see [DEPLOYMENT.md](DEPLOYMENT.md#free-plan-limits-and-expected-usage)).
 
 ## Running it in class
 
-1. **Before class**, create a section code on the instructor page (code + instructor password → **Create section …**), open its class view and put it on the projector.
+1. **Before class**, create a section code on the instructor page (type the code, press **Create section …**), open its class view and put it on the projector.
 2. Give students one link and the instructions below.
-3. Students read the instructions on the start page (nothing is shown during the task except the progress bar and a "Too slow" note), press **Start**, make 6 practice reaches, then 80 recorded reaches (about five to eight minutes).
+3. Students read the instructions on the start page (nothing but a progress bar is shown during the task), press **Start**, make 6 practice reaches, then 80 recorded reaches (about five to eight minutes).
 4. They answer three optional questions, then see the reveal and a short results page: one chart of how far the displayed cursor strayed from a straight line on each reach, split into **1 Training (baseline)**, **2 Perturbation** and **3 Aftereffect**, with a card for each saying what happened, what to look for and why.
 5. At the bottom of their results they type the section code and press **Share anonymously** (optional; never automatic). Their curve appears on the projector within 15 seconds.
 6. Ask them to **download their session file** or take screenshots before closing the tab: their full results are kept nowhere else.
@@ -70,8 +70,7 @@ Discussion prompts: Where did your hand aim while the rotation was on? What happ
 | "My pointer vanished." | The page captures the mouse during the task. **Esc** releases it; **Resume** continues. A reach that was cut off is repeated. |
 | "The dot disappeared." | Intended on a few reaches (two in practice, and the two catch trials). Reach out to the lit target anyway and hold still; the reach registers when it flashes. |
 | "The next target won't appear." | The dot waits at the center until the mouse has been still for a moment. Moving the mouse cannot push the dot away, but it restarts the wait: keep the hand still. |
-| "It says Too slow." | Each reach should be one quick, smooth movement. The reach still counts; just go a little quicker next time. |
-| "It says time ran out." | The reach has 6 seconds to get onto the target and hold there for 0.4 s. |
+| "A reach seemed to skip." | A reach has 6 seconds to get onto the target and hold there for 0.4 s; after that the activity moves on. |
 | "Start is greyed out." | The browser cannot capture the mouse. Use desktop Chrome or Edge. |
 | "Share says it is not available." | The class database is not connected ([DEPLOYMENT.md](DEPLOYMENT.md)). Everything else works. |
 | "It says there is no section with that code." | The code is mistyped, or you have not created it yet. Check it, or leave it blank to share with everyone only. |
@@ -82,7 +81,7 @@ Discussion prompts: Where did your hand aim while the rotation was on? What happ
 Getting the data out, cleaning it and deleting it needs access to the **Cloudflare account that hosts the site** (ask whoever manages it). The steps and ready-made queries are in [DEPLOYMENT.md](DEPLOYMENT.md):
 
 - **Export** ([Exporting a class's data](DEPLOYMENT.md#exporting-a-classs-data)): one row per reach, with the section, version, path error, initial direction and the flags below. It can be saved as a spreadsheet.
-- **Clean** ([Cleaning the data](DEPLOYMENT.md#cleaning-the-data)): each session records whether the student said they used a mouse or a trackpad, and each reach whether they were shown "Too slow". With those, plus unusable reaches and how much their baseline reaches wobbled, you can leave out people who did not follow the instructions. **Decide the rules before looking at the results**, and never leave someone out because of the size of their effect.
+- **Clean** ([Cleaning the data](DEPLOYMENT.md#cleaning-the-data)): each session records whether the student said they used a mouse or a trackpad, and each reach whether it was too slow (over half a second). With those, plus unusable reaches and how much their baseline reaches wobbled, you can leave out people who did not follow the instructions. **Decide the rules before looking at the results**, and never leave someone out because of the size of their effect.
 - **Delete** ([Deleting a class's data](DEPLOYMENT.md#deleting-a-classs-data)) a section's data when you no longer need it.
 
 ## Before first use each term
@@ -92,7 +91,7 @@ Do one session yourself with a physical mouse, create a test code such as `TEST1
 ## Data and privacy
 
 - No accounts, no names. A student's full results stay in their browser unless they download them.
-- Class sharing is opt-in for each student and sends only a compact anonymous summary: per reach, two numbers and the "Too slow" flag; per session, which version they did, their answer to the strategy question, and their answer to what they moved the dot with (kept for cleaning the data; never shown on the class view). The class view cannot show which line is whose.
+- Class sharing is opt-in for each student and sends only a compact anonymous summary: per reach, two numbers and whether it was too slow (over half a second; students are not told); per session, which version they did, their answer to the strategy question, and their answer to what they moved the dot with (kept for cleaning the data; never shown on the class view). The class view cannot show which line is whose.
 - A section code is not a password: anyone who knows it can share to it or open its view.
 - These are teaching defaults, not a research protocol. To use the data for research or publication, check your institution's requirements (e.g. IRB) first.
 

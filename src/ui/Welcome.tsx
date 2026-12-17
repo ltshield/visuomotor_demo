@@ -101,8 +101,7 @@ export function Welcome({ quickDemo, tier = quickDemo ? 'quick' : 'standard', on
           <li>
             Make every reach the same way: <strong>one quick, smooth movement</strong> straight to the target, at about
             the <strong>same pace each time</strong>, like a flick of the wrist rather than a slow, careful one. Don’t
-            stop or adjust partway. You will see “Too slow” after a reach that took too long; just go a little quicker
-            on the next one.
+            stop or adjust partway. Each reach should take about half a second.
           </li>
           <li>
             At times the dot may behave differently, or disappear while you move. That is part of the activity, not a

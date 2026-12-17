@@ -5,7 +5,7 @@
  *   POST /api/submit          store one anonymous session summary, with a section code or none
  *   GET  /api/class/<code>    return every summary stored for a section code
  *   GET  /api/class/ALL       return every summary shared, whatever its section (the everyone view)
- *   POST /api/classes         create a section code (instructors: needs the INSTRUCTOR_KEY password)
+ *   POST /api/classes         create a section code (offered on the instructor page)
  *
  * Only an instructor creates a section code. A share naming a code that does
  * not exist is refused with a message, so a typo never starts a stray class;
@@ -78,8 +78,6 @@ export interface D1DatabaseLike {
 export interface Env {
   /** The D1 binding. Undefined when the site was deployed without one. */
   DB?: D1DatabaseLike;
-  /** The instructor password (a Cloudflare secret) that creating a section code needs. Unset: nobody can create one here. */
-  INSTRUCTOR_KEY?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -394,49 +392,27 @@ export async function handleClassGet(request: Request, env: Env, rawCode: string
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/classes — create a section code (instructors only)
+// POST /api/classes — create a section code (from the instructor page)
 // ---------------------------------------------------------------------------
 
-/** Largest body the create-code route reads: a code and a password. */
-const MAX_CREATE_BODY_BYTES = 2048;
-/** Pause before answering a wrong password, so guessing it by trial is slow. */
-const WRONG_PASSWORD_DELAY_MS = 600;
-
-/** Equal strings, compared by their SHA-256 digests so the time taken does not reveal how much matched. */
-async function samePassword(given: string, expected: string): Promise<boolean> {
-  const digest = async (text: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
-  const [a, b] = await Promise.all([digest(given), digest(expected)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
-  return diff === 0;
-}
+/** Largest body the create-code route reads: a code. */
+const MAX_CREATE_BODY_BYTES = 1024;
 
 /**
- * Create a section code. Body: `{ "code": "NEURO451", "password": "…" }`.
- * The password must equal the INSTRUCTOR_KEY secret. Creating a code that
- * already exists is not an error (`created: false`), so pressing twice is harmless.
+ * Create a section code. Body: `{ "code": "NEURO451" }`. No password: the
+ * instructor page is the only place that offers it, and an extra code is
+ * harmless (it is an empty section). What the rule protects against is a
+ * student's TYPO starting a stray class, and that still cannot happen: a share
+ * must name a code that exists. Creating a code that already exists is not an
+ * error (`created: false`), so pressing twice is harmless.
  *
- * @param now   clock, injectable for tests
- * @param sleep pause after a wrong password, injectable for tests
+ * @param now clock, injectable for tests
  */
-export async function handleCreateClass(
-  request: Request,
-  env: Env,
-  now: () => Date = () => new Date(),
-  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-): Promise<Response> {
+export async function handleCreateClass(request: Request, env: Env, now: () => Date = () => new Date()): Promise<Response> {
   const db = env.DB;
   if (!db) return NOT_CONFIGURED();
-  const key = env.INSTRUCTOR_KEY ?? '';
-  if (key.trim() === '') {
-    return error(
-      503,
-      'no_instructor_key',
-      'Creating section codes has not been set up on this site: no instructor password (INSTRUCTOR_KEY) is configured.',
-    );
-  }
 
-  let body: { code?: unknown; password?: unknown };
+  let body: { code?: unknown };
   try {
     const text = await request.text();
     if (new TextEncoder().encode(text).length > MAX_CREATE_BODY_BYTES) return error(413, 'payload_too_large', 'The request is too large.');
@@ -445,11 +421,6 @@ export async function handleCreateClass(
     return error(400, 'invalid_json', 'The request body is not valid JSON.');
   }
   if (typeof body !== 'object' || body === null) return error(400, 'invalid_body', 'The request body must be a JSON object.');
-
-  if (typeof body.password !== 'string' || !(await samePassword(body.password, key))) {
-    await sleep(WRONG_PASSWORD_DELAY_MS);
-    return error(403, 'wrong_password', 'That instructor password is not right.', 'password');
-  }
 
   const code = normalizeClassCode(body.code);
   if (code === null) {

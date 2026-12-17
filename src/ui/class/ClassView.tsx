@@ -620,7 +620,7 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS, measure = 'pe' }:
       {!everyone && data?.exists === false && (
         <p className="notice" role="alert" data-testid="class-unknown">
           No section with the code {classCode} has been created, so students cannot share with it yet. Create it on the{' '}
-          <a href={INSTRUCTOR_PATH}>instructor page</a> with the instructor password; this page will update by itself.
+          <a href={INSTRUCTOR_PATH}>instructor page</a>; this page will update by itself.
         </p>
       )}
 

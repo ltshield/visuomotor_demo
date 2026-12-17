@@ -81,7 +81,7 @@ The two files in `functions/` only pass requests on. The logic is in `src/server
 There are two kinds of class view:
 
 - **Everyone** (`/class/ALL`, or just `/class`): every session shared from the site. A student gets there just by pressing **Share anonymously** on their results page; no code is needed.
-- **One section** (`/class/NEURO451`): the students who also typed that section code before pressing Share. **Only an instructor creates a section code**, on the instructor page with the instructor password (step 4 below). A share naming a code that does not exist is refused ("There is no section with the code …"), so a typo never starts a stray class. `ALL` is reserved and cannot be a section code. Codes that were already used before this rule existed are kept automatically.
+- **One section** (`/class/NEURO451`): the students who also typed that section code before pressing Share. **A section code is created on the instructor page** (type the code, press **Create section …**; no password or setup). A share naming a code that does not exist is refused ("There is no section with the code …"), so a typo never starts a stray class. `ALL` is reserved and cannot be a section code. Codes that were already used before this rule existed are kept automatically.
 
 Each session is stored **once**, under its section code (or none). The everyone view reads all of them, so a student who gave a section code appears in both views and is never counted twice. Sending again replaces the earlier copy, so a student who mistyped the section code can resend to the right one.
 
@@ -107,25 +107,7 @@ The name is only a label for you. The rest of this page uses `visuomotor-class`;
 
 A binding takes effect on the **next deployment**. Either open **Deployments**, choose the latest deployment and select **Retry deployment**, or push a commit (Option A). With Option B, run `npx wrangler pages deploy dist` again.
 
-### 4. Set the instructor password
-
-Creating a section code needs a password, kept as a Cloudflare **secret** named `INSTRUCTOR_KEY`. Choose a long passphrase (four or more random words) and give it only to instructors.
-
-1. Open **Workers & Pages** → your Pages project → **Settings** → **Variables and Secrets** → **Add**.
-2. **Type:** Secret. **Variable name:** `INSTRUCTOR_KEY`, exactly. **Value:** the passphrase. Save it for **Production** (and Preview if you use preview copies).
-3. Redeploy, as in step 3.
-
-Or from a terminal: `npx wrangler pages secret put INSTRUCTOR_KEY --project-name <your project>`, which asks for the value.
-
-Then, on the instructor page, type a section code and the password and press **Create section …**. Without the secret the page answers "Creating section codes has not been set up on this site"; you can still create a code by hand in the database's **Console**:
-
-```sql
-INSERT INTO classes (code, createdAt) VALUES ('NEURO451', datetime('now'));
-```
-
-The password guards only the creation of codes. A wrong one is refused after a short pause, which makes guessing slow. The class views and sharing need no password, so anyone who knows a section code can still share to it or view it.
-
-### 5. Tables: nothing to do
+### 4. Tables: nothing to do
 
 The API creates its tables itself on the first request (every statement is `CREATE TABLE IF NOT EXISTS`), including `classes`, the list of section codes. It also adds any newer column to a database that was created from an earlier version of the schema, and registers every section code already used in it.
 
@@ -135,9 +117,9 @@ If you want the tables to exist before anyone shares, you can create them by han
 npx wrangler d1 execute visuomotor-class --remote --file=./db/schema.sql
 ```
 
-### 6. Check it works
+### 5. Check it works
 
-1. Open `https://<your-site>/instructor`, select **I am an instructor: show the details**, type a test code such as `TEST1` under "A view for one section", enter the instructor password, press **Create section TEST1**, and open the class view.
+1. Open `https://<your-site>/instructor`, select **I am an instructor: show the details**, type a test code such as `TEST1` under "A view for one section", press **Create section TEST1**, and open the class view.
 2. In another window, do a session (the 40-reach Quick Demo at `https://<your-site>/?c=demo` is fastest), and at the bottom of the results page share it with `TEST1`. (Try a code you did not create, too: it is refused.)
 3. Within 15 seconds the session appears on the class view. (A Quick Demo session is listed under **Protocol shown**, separately from the standard versions.)
 4. Delete the test data (see "Deleting a class's data" below).
@@ -164,7 +146,7 @@ Some people will not follow the instructions (a trackpad, slow and careful reach
 | Column | Table | Meaning |
 |---|---|---|
 | `device` | `sessions` | The student's own answer to "What did you use to move the dot?": `mouse`, `trackpad`, `other`, or empty if they skipped it |
-| `tooSlow` | `trial_errors` | 1 if the student was shown "Too slow" after that reach, 0 if not, empty if not judged |
+| `tooSlow` | `trial_errors` | 1 if the reach took longer than the 500 ms speed limit (up to v4 the student saw "Too slow"; from v5 nothing is shown), 0 if not, empty if not judged |
 | `valid` | `trial_errors` | 0 if the reach could not be analysed |
 | `pathErrorPct` in the baseline | `trial_errors` | How far their paths strayed before anything changed. A careful mouse user stays within a few percent. |
 
@@ -272,8 +254,7 @@ node e2e/full-session.mjs --link sudden --url http://127.0.0.1:8788/ --class TES
 - [ ] The site is deployed with Option A or B (not drag and drop).
 - [ ] A D1 database exists (for example `visuomotor-class`).
 - [ ] It is bound to the Pages project with the variable name `DB`, for both Production and Preview.
-- [ ] The instructor password is set as the secret `INSTRUCTOR_KEY`.
-- [ ] The site has been redeployed since the binding and the secret were added.
+- [ ] The site has been redeployed since the binding was added.
 - [ ] A test section code was created on the instructor page.
 - [ ] A test share appears on the class view within 15 seconds.
 - [ ] The test code's data has been deleted.
