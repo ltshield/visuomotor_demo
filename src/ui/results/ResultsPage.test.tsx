@@ -90,9 +90,9 @@ describe('the results page', () => {
     expect(cards[1]).toContain('That gradual adjustment is adaptation.');
     expect(cards[2]).toContain('Aftereffect');
     expect(cards[2]).toContain('Trials 65–80 · cursor visible · no rotation');
-    expect(cards[2]).toContain('The first reach or two below 0, then a quick return to 0.');
+    expect(cards[2]).toContain('The first reaches below 0, then the running average working its way back toward your training level.');
     expect(cards[2]).toContain('That leftover change is an aftereffect.');
-    expect(cards[2]).toContain('it washes out quickly');
+    expect(cards[2]).toContain('it fades as you go; how quickly varies a lot from person to person');
     for (const card of cards) {
       expect(card).toContain('What happened');
       expect(card).toContain('Look for');
@@ -151,8 +151,8 @@ describe('the results page', () => {
     expect(screen.getByTestId('phase-2').textContent).not.toContain('In the gradual version');
     const after = screen.getByTestId('phase-3').textContent ?? '';
     expect(after).toContain('cursor visible');
-    expect(after).toContain('The first reach or two below 0, then a quick return to 0.');
-    expect(after).toContain('it washes out quickly');
+    expect(after).toContain('The first reaches below 0, then the running average working its way back toward your training level.');
+    expect(after).toContain('it fades as you go; how quickly varies a lot from person to person');
   });
 
   it('follows the Quick Demo’s shorter schedule', () => {

@@ -66,7 +66,7 @@ Timing metrics (one per trial):
 
 The moment the reach registered (`times.holdCompletionMs`) is saved but is not a metric: it includes the settling and the 400 ms hold.
 
-**Speed instruction (v3 presets).** The movement duration is also what the speed instruction judges. When it exceeds `timing.maxMovementMs` (500 ms), the participant sees "Too slow" until the next target lights, and the attempt is saved with `tooSlow: true`. Nothing is excluded or changed: a slow reach is analysed like any other. The flag is there so that slow reaches can be examined or filtered, because a slow movement leaves time to steer the cursor back during the reach (see [Path error](#path-error-whole-path-error-of-what-the-participant-saw)). Reaction time is not judged: thinking before moving is allowed.
+**Speed instruction (v3 presets).** The movement duration is also what the speed instruction judges. When it exceeds `timing.maxMovementMs` (500 ms), the attempt is saved with `tooSlow: true` (v3–v4 also showed "Too slow" until the next target lit; v5 shows nothing during the task). Nothing is excluded or changed: a slow reach is analysed like any other. The flag is there so that slow reaches can be examined or filtered, because a slow movement leaves time to steer the cursor back during the reach (see [Path error](#path-error-whole-path-error-of-what-the-participant-saw)). Reaction time is not judged: thinking before moving is allowed.
 
 ## Relationships worth knowing
 

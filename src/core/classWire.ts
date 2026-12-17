@@ -71,8 +71,8 @@ export interface WireTrial {
   pe: number | null;
   valid: boolean;
   /**
-   * True when the reach broke the speed instruction (the student was shown
-   * "Too slow"), false when it did not, null when it was not judged (no speed
+   * True when the reach broke the speed instruction (up to v4 the student
+   * was also shown "Too slow"), false when it did not, null when it was not judged (no speed
    * instruction, or the hand never arrived). For cleaning data later. Optional
    * on input (a submission without it is stored with null); always present in
    * what the class endpoint returns.

@@ -6,6 +6,23 @@
  * is what a virtual cursor needs. Nothing about the OS mouse settings is
  * changed: we only read the movement the browser reports.
  *
+ * RAW MOVEMENT (v5). The lock is first requested with `unadjustedMovement`,
+ * which asks the browser for the mouse's own movement without the operating
+ * system's pointer acceleration ("Enhance pointer precision" on Windows,
+ * the speed curve on macOS). With acceleration, the same hand movement moves
+ * the dot further when made quickly than slowly, so reaches made at different
+ * speeds differ in length and shape for no reason the participant can see.
+ * Raw movement removes that. It needs no permission: it is part of the same
+ * capture request. Where it is unavailable the lock falls back to ordinary
+ * (accelerated) movement, exactly as before:
+ *   - the browser refuses it (NotSupportedError, e.g. an unsupported OS) or
+ *     ignores it (browsers without the option) → ordinary movement;
+ *   - a raw lock delivers no movement at all (a device that does not report
+ *     raw input) and the participant clicks, or the lock is lost → the lock
+ *     is given up and every later capture uses ordinary movement.
+ * `rawMovement` says which kind the current lock delivers; it is saved with
+ * the session (environment.rawMovement).
+ *
  * Responsibilities:
  *   - request / release the lock (requests must come from a user gesture);
  *   - forward each movement with the event's own high-resolution timestamp
@@ -104,11 +121,31 @@ export function splitMovement(event: MovementSample, parts: readonly MovementSam
   return [event];
 }
 
+/** The name of a thrown error or DOMException ('' if none); DOMException is not an Error everywhere. */
+function errorName(err: unknown): string {
+  return err && typeof err === 'object' && typeof (err as { name?: unknown }).name === 'string' ? (err as { name: string }).name : '';
+}
+
+/** How long a raw lock may deliver nothing before a mouse click is taken to mean "the dot does not move" (ms). */
+const RAW_SILENCE_MS = 1000;
+
 export class PointerLockInput {
   private listener: PointerInputListener = {};
   /** Set when the app itself releases the lock, so that is not reported as an interruption. */
   private releasing = false;
   private attached = false;
+  /** False once raw movement has been refused or has failed here; later locks then use ordinary movement. */
+  private rawAllowed = true;
+  /** Movement events received since the current lock began, and when it began. */
+  private movesSinceLock = 0;
+  private lockedAtMs = 0;
+
+  /**
+   * True while the current lock was granted in answer to a raw-movement
+   * request (Chrome and Edge grant it only when they honour it); false for an
+   * ordinary lock.
+   */
+  rawMovement = false;
 
   /** The DOM event type that supplies movement. Fixed for the lifetime of the page. */
   readonly source: MoveEventSource;
@@ -149,16 +186,48 @@ export class PointerLockInput {
   request(): void {
     this.attach();
     if (this.isLocked()) return;
+    this.lockWith(this.rawAllowed);
+  }
+
+  private lockWith(raw: boolean): void {
     try {
-      // Newer browsers return a promise; older ones return undefined and rely
-      // solely on the pointerlockchange / pointerlockerror events.
-      const result: unknown = this.target.requestPointerLock();
-      if (result && typeof (result as Promise<void>).catch === 'function') {
-        (result as Promise<void>).catch((err: unknown) => this.reportError(err));
+      // Newer browsers return a promise; older ones return undefined, ignore
+      // the option (so movement is ordinary) and rely solely on the
+      // pointerlockchange / pointerlockerror events.
+      const request = this.target.requestPointerLock as (options?: { unadjustedMovement?: boolean }) => unknown;
+      const result: unknown = raw ? request.call(this.target, { unadjustedMovement: true }) : request.call(this.target);
+      this.rawMovement = false;
+      if (result && typeof (result as Promise<void>).then === 'function') {
+        (result as Promise<void>).then(
+          () => {
+            if (raw && this.isLocked()) this.rawMovement = true;
+          },
+          (err: unknown) => {
+            if (raw && errorName(err) === 'NotSupportedError') {
+              // Raw movement is not available here: ask again for an ordinary lock.
+              // The click that started this still counts as the user's gesture.
+              this.rawAllowed = false;
+              this.lockWith(false);
+              return;
+            }
+            this.reportError(err);
+          },
+        );
       }
     } catch (err) {
+      if (raw) {
+        this.rawAllowed = false;
+        this.lockWith(false);
+        return;
+      }
       this.reportError(err);
     }
+  }
+
+  /** Raw movement delivered nothing: give it up, so the next capture uses ordinary movement. */
+  private abandonRaw(): void {
+    this.rawAllowed = false;
+    this.rawMovement = false;
   }
 
   /** Give the mouse back deliberately (e.g. when the task is finished). */
@@ -195,6 +264,7 @@ export class PointerLockInput {
 
   private handleMove = (e: MouseEvent | PointerEvent): void => {
     if (!this.isLocked()) return;
+    this.movesSinceLock += 1;
     const parts =
       'getCoalescedEvents' in e && typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
     this.eventCount += 1;
@@ -208,16 +278,30 @@ export class PointerLockInput {
   };
 
   private handleMouseDown = (e: MouseEvent): void => {
-    if (this.isLocked()) this.listener.onButtonDown?.(e.timeStamp);
+    if (!this.isLocked()) return;
+    if (this.rawMovement && this.movesSinceLock === 0 && performance.now() - this.lockedAtMs >= RAW_SILENCE_MS) {
+      // Captured in raw mode, yet not one movement has arrived, and the participant
+      // is clicking: this device does not report raw movement. Let go of the mouse
+      // (the task pauses as for Esc); the Resume click captures it the ordinary way.
+      this.abandonRaw();
+      document.exitPointerLock();
+      return;
+    }
+    this.listener.onButtonDown?.(e.timeStamp);
   };
 
   private handleLockChange = (): void => {
     const locked = this.isLocked();
     if (locked) {
       this.releasing = false;
+      this.movesSinceLock = 0;
+      this.lockedAtMs = performance.now();
       this.listener.onLockChange?.(true);
       return;
     }
+    // A raw lock that ended without delivering any movement is not trusted again.
+    if (this.rawMovement && this.movesSinceLock === 0) this.abandonRaw();
+    this.rawMovement = false;
     const deliberate = this.releasing;
     this.releasing = false;
     this.listener.onLockChange?.(false);
@@ -243,7 +327,7 @@ export class PointerLockInput {
   };
 
   private reportError(err: unknown): void {
-    const name = err instanceof Error ? err.name : '';
+    const name = errorName(err);
     if (name) console.warn('Pointer lock request failed:', err);
     // Chrome briefly refuses to re-lock right after Esc; a second click a moment later works.
     this.listener.onLockError?.(

@@ -127,6 +127,18 @@ async function ensureServer() {
 const server = await ensureServer();
 const browser = await chromium.launch({ channel, headless: !flag('headed') });
 const context = await browser.newContext({ viewport, acceptDownloads: true });
+// The app asks for raw mouse movement (no OS acceleration). Synthesized mouse
+// moves do not come from a raw input device, so Chrome reports them unreliably
+// in that mode; the synthetic participant therefore gets an ordinary lock,
+// which is also the app's own fallback. Pass --raw to keep the raw request.
+if (!flag('raw')) {
+  await context.addInitScript(() => {
+    const original = Element.prototype.requestPointerLock;
+    Element.prototype.requestPointerLock = function () {
+      return original.call(this);
+    };
+  });
+}
 const page = await context.newPage();
 const pageErrors = [];
 /** Set while the test deliberately shares to a code nobody created: the browser logs that refusal (404) as a console error. */
@@ -453,7 +465,7 @@ try {
     return Math.hypot(t.samples.reach.cursorX[n] - t.targetX, t.samples.reach.cursorY[n] - t.targetY) <= session.preset.geometry.targetRadius;
   }));
   check('no movement is recorded after a reach (the dot jumps home)', session.trials.every((t) => t.samples.postReach.tMs.length === 0));
-  check('schema and app are version 2.4', session.schemaVersion === '2.4.0' && session.app.version === '2.4.0');
+  check('schema and app are version 2.5', session.schemaVersion === '2.5.0' && session.app.version === '2.5.0');
 
   // Protocol as executed.
   const phases = (name) => finals.filter((t) => t.phase === name);

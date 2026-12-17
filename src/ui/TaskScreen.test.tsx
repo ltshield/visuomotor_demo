@@ -96,7 +96,9 @@ describe('hold on the target, then jump home', () => {
     expect(dotPosition(dot)).toEqual({ x: 0, y: 0 });
     expect(lit.classList.contains('is-active')).toBe(false);
     expect(lit.classList.contains('is-confirmed')).toBe(false);
-    expect(container.querySelector('.task-label')?.textContent).toBe('Practice · reach 2 of 6');
+    // The header never changes its words: a fixed label and a bar, one sixth along.
+    expect(container.querySelector('.task-label')?.textContent).toBe('Practice');
+    expect((container.querySelector('.practice-fill') as HTMLElement).style.width).toMatch(/^16\.66/);
   });
 
   it('does not register when the dot only passes through the target', async () => {

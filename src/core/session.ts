@@ -64,6 +64,14 @@ export interface EnvironmentInfo {
   /** DOM event type that supplied mouse movement (see input/pointerLock.ts). */
   moveEventSource: 'pointermove' | 'mousemove';
   /**
+   * True when, at the end of the recorded part, the mouse was captured with a
+   * request for raw movement (no operating-system pointer acceleration) that
+   * the browser accepted; false when the capture was an ordinary, accelerated
+   * one. Chrome and Edge accept the request only when they honour it. Absent
+   * in sessions before v5.
+   */
+  rawMovement?: boolean;
+  /**
    * Movement events received during the recorded part, and the samples they
    * yielded. More samples than events means the mouse's individual hardware
    * reports were used (higher temporal resolution than one sample per frame).

@@ -151,10 +151,10 @@ export function phaseGuide(session: SessionRecord, bands: PhaseBand[]): PhaseGui
         : `From trial ${after.first}, the rotation was removed for good, without warning. The cursor stayed visible.`,
       lookFor: hidden('aftereffect')
         ? `The running average ${r.against} 0, especially at first: your hand still moving as if the rotation were there.`
-        : `The first reach or two ${r.against} 0, then a quick return to 0.`,
+        : `The first reaches ${r.against} 0, then the running average working its way back toward your training level.`,
       why: hidden('aftereffect')
         ? 'What you learned does not switch off the moment its cause is gone. That leftover change is an aftereffect. With the cursor hidden you saw no error to correct, so it can last for several reaches.'
-        : 'What you learned does not switch off the moment its cause is gone. That leftover change is an aftereffect. Because you could see the cursor, you could correct it, so it washes out quickly.',
+        : 'What you learned does not switch off the moment its cause is gone. That leftover change is an aftereffect. Because you could see the cursor, you could correct it, so it fades as you go; how quickly varies a lot from person to person.',
       catchNote: null,
       contrast: null,
     },

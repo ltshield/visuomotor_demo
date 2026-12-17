@@ -61,8 +61,8 @@ export interface TaskTiming {
   targetHoldMs?: number;
   /**
    * Speed instruction (v3): a reach whose movement, from onset to arrival,
-   * takes longer than this is followed by a "Too slow" note and flagged
-   * `tooSlow` in the data. The reach still counts. Absent = no speed
+   * takes longer than this is flagged `tooSlow` in the data (up to v4 a
+   * "Too slow" note was also shown; from v5 nothing is shown). The reach still counts. Absent = no speed
    * instruction (v1, v2).
    */
   maxMovementMs?: number;

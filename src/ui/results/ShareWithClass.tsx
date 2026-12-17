@@ -140,8 +140,8 @@ export function ShareWithClass({ session, onShared, fetchImpl }: ShareWithClassP
             <p className="small muted">
               {preview.trials.length} reaches. For each: its position, block, whether it was a catch trial, the
               rotation applied, your initial direction error (<code>err</code>) and the path error of the cursor
-              (<code>pe</code>), or none if that reach could not be analysed, and whether you were shown “Too slow”
-              (<code>slow</code>). Your answer about what you moved the dot with (<code>device</code>) is kept so the
+              (<code>pe</code>), or none if that reach could not be analysed, and whether the movement took longer than
+              the half-second guide (<code>slow</code>; nothing was shown to you about this). Your answer about what you moved the dot with (<code>device</code>) is kept so the
               class data can be cleaned later; it is never shown on the class view. The
               session id below is a random label; it only lets a second press replace your first instead of adding
               you twice, and it is never shown to anyone.

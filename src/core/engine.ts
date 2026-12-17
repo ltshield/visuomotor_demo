@@ -60,7 +60,8 @@
  *
  * SPEED (v3). At arrival, if the movement from onset took longer than
  * `timing.maxMovementMs`, the attempt is flagged `tooSlow` and the view carries
- * the "too-slow" notice until the next target appears. Nothing else changes:
+ * the "too-slow" notice until the next target appears (the task screen no
+ * longer displays it from v5; the flag is for the data). Nothing else changes:
  * the reach still has to register and still counts.
  *
  * Four rules keep the transformation honest:
@@ -129,7 +130,8 @@ export type ReachOutcome = 'completed' | 'timeout' | 'interrupted';
 export type InterruptReason = 'pointer-lock-lost' | 'window-blur' | 'tab-hidden';
 
 /**
- * A short note for the participant, shown until the next target appears:
+ * A short note available to the screen until the next target appears (from v5
+ * the task screen shows no text while reaching, so neither is displayed):
  *   timeout   the time limit ran out before the reach registered
  *   too-slow  the movement broke the speed instruction (`timing.maxMovementMs`);
  *             the reach still counts
@@ -221,7 +223,7 @@ export interface AttemptRecord<T extends EngineTrial = EngineTrial> {
   holdCompleted: boolean;
   /**
    * True when the movement (onset → arrival) took longer than the speed
-   * instruction allows and the participant was told "Too slow"; false when it
+   * instruction allows (flagged in the data only; nothing is shown); false when it
    * was quick enough; null when the preset has no speed instruction or the
    * hand never arrived.
    */

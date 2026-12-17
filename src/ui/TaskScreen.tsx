@@ -17,10 +17,11 @@
  *
  * CONCEALMENT. Nothing here reads a trial's phase, rotation or catch flag.
  * The screen shows a target, a dot and a plain progress bar — nothing else:
- * NO TEXT appears while reaching (not even "Too slow" or a time-out note), as
- * text that appears mid-movement cannot be read during a quick reach. The
+ * NO TEXT appears or changes while reaching (not even "Too slow", a time-out
+ * note or a reach counter), as text that appears mid-movement cannot be read
+ * during a quick reach. Practice shows the fixed word "Practice" and a bar. The
  * instructions are on the welcome page, read before starting. Slow reaches are
- * still flagged in the data (	ooSlow).
+ * still flagged in the data (`tooSlow`).
  * The target's "holding" look and its confirmation pulse, like the two sounds,
  * come straight from the engine's neutral view and are the same on every trial
  * of every condition.
@@ -235,6 +236,7 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
           devicePixelRatio: window.devicePixelRatio,
           displayScale: svgWidth > 0 ? svgWidth / (2 * preset.geometry.boundsHalfExtent) : 1,
           moveEventSource: input.source,
+          rawMovement: input.rawMovement,
           moveEvents: input.eventCount - eventsAtStart,
           moveSamples: input.sampleCount - samplesAtStart,
           frameIntervalMs: sorted.length > 0 ? sorted[Math.floor(sorted.length / 2)] : null,
@@ -359,11 +361,17 @@ export function TaskScreen({ preset, schedule, skipPractice = false, onComplete,
             <div className="progress-fill" ref={progressRef} />
           </div>
         ) : (
-          <div className="task-label">
-            {stage === 'practice'
-              ? `Practice · reach ${Math.min(practiceDone + 1, practiceTotal)} of ${practiceTotal}`
-              : 'Practice complete'}
-          </div>
+          // Practice: one fixed word and the same plain bar as the recorded part. No text
+          // changes while reaching, as a quick reach leaves no time to read it.
+          <>
+            <div className="task-label">Practice</div>
+            <div className="progress" role="progressbar" aria-label="Progress through the practice">
+              <div
+                className="progress-fill practice-fill"
+                style={{ width: `${stage === 'practice' ? (100 * practiceDone) / Math.max(1, practiceTotal) : 100}%` }}
+              />
+            </div>
+          </>
         )}
       </div>
 

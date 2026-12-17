@@ -8,7 +8,7 @@ The results page offers three downloads. All are produced in the browser from th
 | `…_trials.csv` | One row per attempt, with all metrics. |
 | `…_events.csv` | One row per recorded mouse sample. |
 
-The time in the file name is the session's start time in **UTC**. Schema version: **2.4.0** (`schemaVersion` in the JSON). Missing values are `null` in JSON and empty cells in CSV.
+The time in the file name is the session's start time in **UTC**. Schema version: **2.5.0** (`schemaVersion` in the JSON). Missing values are `null` in JSON and empty cells in CSV.
 
 Units and signs: workspace units (wu), origin at the start, +x right, +y up; degrees, positive = counterclockwise; milliseconds on the browser's monotonic clock (origin = page load). See [METRICS.md](METRICS.md).
 
@@ -22,8 +22,8 @@ Numbers inside sample arrays are rounded to 3 decimals (0.001 wu, 0.001 ms). All
 
 | Field | Type | Meaning |
 |---|---|---|
-| `schemaVersion` | string | Version of this schema: `"2.4.0"`. |
-| `app` | `{name, version}` | The application that produced the file (`visuomotor-learning-lab`, `2.4.0`). |
+| `schemaVersion` | string | Version of this schema: `"2.5.0"`. |
+| `app` | `{name, version}` | The application that produced the file (`visuomotor-learning-lab`, `2.5.0`). |
 | `conventions` | object of strings | Plain-language key to units and signs, so the file can be read on its own: `coordinates`, `angles`, `rotation`, `time`, `lateralDeviation`, `directionError`, `arrival`, `registering`, `speed`, `centering`, `sampleRounding`. |
 | `sessionId` | string | Random label for this run. Not a participant identifier; nothing links two runs. |
 | `createdAtIso` | string | Wall-clock time the session started (Start pressed), ISO 8601, UTC. |
@@ -34,7 +34,7 @@ Numbers inside sample arrays are rounded to 3 decimals (0.001 wu, 0.001 ms). All
 | `previousPresetIds` | string[] | Presets already completed in this visit, oldest first (possible carry-over). |
 | `seed` | number | Reproduces the target order: `generateSchedule(preset, seed)`. |
 | `schedule` | object[] | The planned trials: `index`, `trialNumber`, `phase`, `slotInPhase`, `isCatch`, `perturbedReachNumber`, `targetIndex`, `targetAngleDeg`, `rotationDeg`, `feedback`. |
-| `environment` | object | `userAgent`, `language`, `viewport`, `screen`, `devicePixelRatio`, `displayScale` (CSS px per wu), `moveEventSource` (`pointermove` or `mousemove`), `moveEvents`, `moveSamples`, `frameIntervalMs`. |
+| `environment` | object | `userAgent`, `language`, `viewport`, `screen`, `devicePixelRatio`, `displayScale` (CSS px per wu), `moveEventSource` (`pointermove` or `mousemove`), `rawMovement` (true when the browser accepted the request for raw mouse movement without operating-system pointer acceleration; false for ordinary, accelerated movement; absent before 2.5.0), `moveEvents`, `moveSamples`, `frameIntervalMs`. |
 | `timing` | object | Monotonic clock: `taskStartedMs` (task screen opened), `practiceEndedMs` (null if practice was skipped), `experimentStartedMs` (clicked to begin the recorded reaches), `experimentEndedMs` (last recorded trial ended). |
 | `durations` | object | `practiceMs` (null without practice), `experimentMs`, `totalTaskMs`. |
 | `practice` | object | `included`, `reachesCompleted`, `attempts` (includes repeats after a timed-out or interrupted practice reach). Practice movements themselves are not recorded. |
@@ -57,7 +57,7 @@ The values the analysis depends on, with those of every current preset:
 | `geometry.inputGain` | 1 | wu of hand movement per CSS pixel of mouse movement. |
 | `timing.holdMs` | 400 | Centre hold before the target appears (ms). |
 | `timing.targetHoldMs` | 400 | Time in the target zone for a reach to register (ms). Absent or 0 means the reach registers the instant the hand arrives (v1). |
-| `timing.maxMovementMs` | 500 | Speed instruction (v3): a movement from onset to arrival longer than this is followed by "Too slow" and flagged `tooSlow`. The reach still counts. Absent in v1 and v2 presets. |
+| `timing.maxMovementMs` | 500 | Speed instruction (v3): a movement from onset to arrival longer than this is flagged `tooSlow` (v3–v4 also showed "Too slow"; v5 shows nothing). The reach still counts. Absent in v1 and v2 presets. |
 | `timing.centerStillWu` | 3 | Pin at the center (v4): between reaches the cursor is held on the exact center, and the next target appears after `holdMs` in which the mouse moved less than this (wu, net). Absent in v1 to v3, where the cursor moved freely and had to stay inside the start circle. |
 | `timing.reachTimeoutMs` | 6000 | Time allowed from the go cue for the reach to register (ms). |
 | `timing.feedbackHoldMs` | 300 | Pause after each reach, before the cursor jumps back to the center (ms). |
@@ -120,7 +120,7 @@ A trial normally has one attempt. If a reach was interrupted, that attempt is ke
 | `cursorVisibleDuringReach` | boolean | Whether the cursor was drawn during the reach. |
 | `outcome` | string | `completed` (the reach registered: the target zone was held for `preset.timing.targetHoldMs`), `timeout` (the time limit ran out first) or `interrupted` (pointer lock or focus lost during the reach; the trial is presented again). |
 | `holdCompleted` | boolean | True when the reach registered. |
-| `tooSlow` | boolean or null | True when the movement (onset → arrival) took longer than `preset.timing.maxMovementMs` and the participant was shown "Too slow"; false when it was quick enough; null when the preset has no speed instruction or the hand never arrived. Slow reaches are kept and analysed like any other. Added in 2.2.0. |
+| `tooSlow` | boolean or null | True when the movement (onset → arrival) took longer than `preset.timing.maxMovementMs` (v3–v4 also showed "Too slow"; v5 shows nothing); false when it was quick enough; null when the preset has no speed instruction or the hand never arrived. Slow reaches are kept and analysed like any other. Added in 2.2.0. |
 | `valid` | boolean | True when the hand **arrived** and metrics could be computed. Can be true for a `timeout` whose hold never registered. |
 | `invalidReason` | string or null | When `valid` is false: `timeout` (time ran out before the hand arrived), `interrupted` or `too-few-samples`. Same as `metrics.nullReason`. |
 | `startAnchorOffset` | `{x, y}` | Small cursor offset from the exact center that was removed when the reach was anchored at the go cue. |
@@ -305,6 +305,8 @@ Bump `SCHEMA_VERSION` in `src/core/record.ts` when a field is renamed, removed o
 
 | Version | Changes |
 |---|---|
+| **2.5.0** | `environment.rawMovement`. From v5 the app asks the browser for raw mouse movement (no operating-system pointer acceleration), so the same hand movement moves the dot the same distance whether made quickly or slowly; where that is unavailable it falls back to ordinary movement. This field says which was used. Additive. |
+| **2.4.0** | v5 presets: `preset.structure.adaptation.catchFeedback` (`hidden` makes each catch trial a no-feedback probe; each trial's `feedback` already records it) and the convention `catchTrials`. Additive. |
 | **2.3.0** | Pin at the center (v4 presets): `preset.timing.centerStillWu` (3 wu) and the convention `centering`. Before each go cue the cursor is held on the center, so `samples.preReach` positions stay at 0 while `dx`, `dy` still record the mouse, and `startAnchorOffset` is 0. Additive. |
 | **2.2.0** | The speed instruction of the v3 presets: `preset.timing.maxMovementMs` (500 ms) and, per attempt, `tooSlow` (true when the movement from onset to arrival took longer and the participant was shown "Too slow"; null without a speed instruction or when the hand never arrived), the convention `speed`, and the CSV column `too_slow` (column 25; later columns move up by one). Additive. |
 | **2.1.0** | Adds `metrics.hand.meanSignedLateralDeviation` and `metrics.cursor.meanSignedLateralDeviation`, the whole-path error (signed lateral deviation averaged along the outward path), and the CSV columns `hand_mean_signed_lateral_dev` and `cursor_mean_signed_lateral_dev`. Nothing else changes; 2.0.0 files lack only this. |

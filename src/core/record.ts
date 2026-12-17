@@ -10,6 +10,8 @@
  * removed, or changes meaning (adding fields is a minor bump). The full field
  * reference is in docs/EXPORT_SCHEMA.md.
  *
+ *   2.5.0  `environment.rawMovement`: the mouse was captured with raw movement
+ *          (no operating-system pointer acceleration). Additive.
  *   2.4.0  v5 presets: `preset.structure.adaptation.catchFeedback` ('hidden'
  *          makes a catch trial a no-feedback probe; each trial's `feedback`
  *          already records it) and the convention `catchTrials`. Additive.
@@ -66,13 +68,13 @@ import type {
 } from './session';
 
 export const APP_NAME = 'visuomotor-learning-lab';
-export const APP_VERSION = '2.4.0';
-export const SCHEMA_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
+export const SCHEMA_VERSION = '2.5.0';
 
 /** Plain-language key to units and signs, embedded in every file so it can be read on its own. */
 export const CONVENTIONS = {
   coordinates:
-    'Workspace units (wu). Origin at the central start position; +x right, +y up. 1 wu = 1 CSS pixel of mouse travel at inputGain 1.',
+    'Workspace units (wu). Origin at the central start position; +x right, +y up. 1 wu = 1 CSS pixel of mouse travel at inputGain 1. Mouse travel is raw (no operating-system pointer acceleration) when environment.rawMovement is true (the browser accepted the request for it), ordinary accelerated movement otherwise.',
   angles: 'Degrees. Target directions are counterclockwise from +x (screen right). Positive = counterclockwise on screen.',
   rotation:
     'cursor = start + R(theta) * (hand - start) during the outward reach. Positive theta rotates the cursor counterclockwise relative to the hand.',
@@ -126,7 +128,7 @@ export interface TrialExport {
   outcome: ReachOutcome;
   /** True when the target zone was held long enough for the reach to register. */
   holdCompleted: boolean;
-  /** True when the movement broke the speed instruction and "Too slow" was shown; null without one. See CONVENTIONS.speed. */
+  /** True when the movement broke the speed instruction (shown as "Too slow" only up to v4); null without one. See CONVENTIONS.speed. */
   tooSlow: boolean | null;
   /**
    * True when the hand arrived (reached the arrival radius) and metrics could
