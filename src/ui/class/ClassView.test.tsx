@@ -4,7 +4,7 @@
  * checked in a real browser; here we check what the page says, how it polls,
  * and that a failed refresh never wipes what is already on screen.
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClassResponse, ClassSession } from '../../core/classWire';
 import { GRADUAL_45_V5, SUDDEN_45_V5 } from '../../core/presets';
@@ -142,8 +142,41 @@ describe('class view', () => {
     render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} />);
     await waitFor(() => expect(screen.getByLabelText('Protocol shown')).toBeTruthy());
     const options = [...(screen.getByLabelText('Protocol shown') as HTMLSelectElement).options].map((o) => o.textContent);
-    expect(options).toEqual(['Standard versions: sudden and gradual (1)', 'rotation-sudden-30-custom-v5 (1)']);
+    expect(options).toEqual(['Current version: sudden and gradual (1)', 'Custom: sudden 30° (1)']);
     expect(screen.getByTestId('class-catch-sudden').textContent).toContain('−10%');
+    expect(screen.queryByTestId('class-older')).toBeNull();
+  });
+
+  it('opens on the current version and lists shares from older versions separately, marked as older', async () => {
+    const fetchImpl = server(() =>
+      json(response([session('rotation-gradual-45-v4', -20), session('rotation-sudden-45-v4', -20), session('rotation-sudden-45-v4', -20)])),
+    );
+    render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} />);
+    await waitFor(() => expect(screen.getByLabelText('Protocol shown')).toBeTruthy());
+    const select = screen.getByLabelText('Protocol shown') as HTMLSelectElement;
+    expect(select.value).toBe('standard');
+    // Current protocols first, ungrouped; the older ones under their own heading.
+    const ungrouped = [...select.children].filter((c) => c.tagName === 'OPTION').map((o) => o.textContent);
+    expect(ungrouped).toEqual(['Current version: sudden and gradual (0)']);
+    const groups = [...select.querySelectorAll('optgroup')].map((g) => ({
+      label: g.label,
+      options: [...g.querySelectorAll('option')].map((o) => o.textContent),
+    }));
+    expect(groups).toEqual([
+      {
+        label: 'Older versions (kept for reference)',
+        options: ['Gradual 0°→45°, older version (v4) (1)', 'Sudden 45°, older version (v4) (2)'],
+      },
+    ]);
+    // The default view is empty and says where the earlier shares are.
+    expect(screen.getByTestId('class-empty').textContent).toContain('Nobody has shared with the current version yet');
+    expect(screen.queryByTestId('class-older')).toBeNull();
+
+    fireEvent.change(select, { target: { value: 'rotation-sudden-45-v4' } });
+    expect(screen.getByTestId('class-older').textContent).toContain('Older version (v4)');
+    fireEvent.click(screen.getByRole('button', { name: 'Show the current version' }));
+    expect(select.value).toBe('standard');
+    expect(screen.queryByTestId('class-older')).toBeNull();
   });
 });
 

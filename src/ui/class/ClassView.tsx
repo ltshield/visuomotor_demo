@@ -78,8 +78,8 @@ const MEASURE = {
       How far each student’s whole cursor path ran to the side of the straight line to the target, on average, as a
       percentage of the distance to the target. <strong>0% is a straight path to the target</strong>; positive is
       counterclockwise, the way the rotation pushed the cursor. It includes steering during the reach, so it is the
-      error students saw. (On a catch trial the cursor was hidden and the rotation off, so the hand’s path is used.)
-      Every thin line is one student.
+      error students saw. Where the cursor was hidden and unrotated (catch trials, and the aftereffect in older
+      versions), the hand’s path is used, as the cursor would have followed it exactly. Every thin line is one student.
     </>
   ),
   note: 'Path error of the cursor, in % of the distance to the target; 0% is a straight path to it.',
@@ -528,6 +528,8 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS }: ClassViewProps)
   const everyone = classCode === EVERYONE_CODE;
   const view = model.views.find((v) => v.key === viewKey) ?? model.views[0];
   const others = model.views.filter((v) => !v.standard);
+  const currentViews = model.views.filter((v) => !v.older);
+  const olderViews = model.views.filter((v) => v.older);
   const hidden = view.series.reduce((n, s) => n + Math.max(0, s.sessions.length - MAX_LINES_PER_SERIES), 0);
 
   const legend: LegendItem[] = [
@@ -598,17 +600,47 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS }: ClassViewProps)
             Protocol shown
           </label>
           <select id="class-view-select" value={view.key} onChange={(e) => setViewKey(e.target.value)}>
-            {model.views.map((v) => (
-              <option key={v.key} value={v.key}>
-                {v.label} ({v.sessionCount})
-              </option>
-            ))}
+            {olderViews.length === 0 ? (
+              currentViews.map((v) => (
+                <option key={v.key} value={v.key}>
+                  {v.label} ({v.sessionCount})
+                </option>
+              ))
+            ) : (
+              <>
+                {currentViews.map((v) => (
+                  <option key={v.key} value={v.key}>
+                    {v.label} ({v.sessionCount})
+                  </option>
+                ))}
+                <optgroup label="Older versions (kept for reference)">
+                  {olderViews.map((v) => (
+                    <option key={v.key} value={v.key}>
+                      {v.label} ({v.sessionCount})
+                    </option>
+                  ))}
+                </optgroup>
+              </>
+            )}
           </select>
           <p className="small muted">
-            {everyone ? 'There are also' : 'This class also has'} submissions from {others.length === 1 ? 'another protocol' : 'other protocols'}. Sessions
-            from different protocols are never pooled: each has its own view.
+            {olderViews.length > 0
+              ? 'Shares from older versions of the activity are listed separately for reference. '
+              : `${everyone ? 'There are also' : 'This class also has'} submissions from ${others.length === 1 ? 'another protocol' : 'other protocols'}. `}
+            Sessions from different protocols are never pooled: each has its own view.
           </p>
         </div>
+      )}
+
+      {view.older && (
+        <p className="notice" role="note" data-testid="class-older">
+          <strong>Older version (v{view.version}).</strong> These results were shared before the activity was updated
+          in December 2026. That version had fewer reaches, hid the cursor during the aftereffect and ramped the gradual rotation faster, so its curves look different. They are
+          kept for reference and are never combined with the current version.{' '}
+          <button type="button" className="link-button" onClick={() => setViewKey('standard')}>
+            Show the current version
+          </button>
+        </p>
       )}
 
       <section className="card viz-card">
@@ -618,7 +650,13 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS }: ClassViewProps)
         <ClassChart view={view} />
         {view.sessionCount === 0 && (
           <p className="class-empty" data-testid="class-empty">
-            {data ? 'Nobody has shared yet. Curves appear here as students share their results.' : problem ? '' : 'Loading…'}
+            {data
+              ? view.standard && olderViews.length > 0
+                ? 'Nobody has shared with the current version yet. Curves appear here as students share their results; earlier shares are under “Older versions” in the list above.'
+                : 'Nobody has shared yet. Curves appear here as students share their results.'
+              : problem
+                ? ''
+                : 'Loading…'}
           </p>
         )}
         {hidden > 0 && (

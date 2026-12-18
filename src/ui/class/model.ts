@@ -9,7 +9,9 @@
  *     view of its own.
  * Different rotation sizes, trial counts or feedback settings change the
  * outcome, so averaging across them would produce a curve that describes
- * nobody.
+ * nobody. Shares from an earlier protocol generation (an id ending in a -vN
+ * below the current one, e.g. the v4 presets) are marked `older` and listed
+ * after the current ones, so the default view is always the current version.
  *
  * STATISTICS. Everything here is descriptive: a mean and a sample standard
  * deviation over whoever chose to share. Nothing is tested or compared.
@@ -80,6 +82,10 @@ export interface ClassViewModel {
   label: string;
   /** True for the standard sudden-versus-gradual view. */
   standard: boolean;
+  /** True for a protocol from before the current version (its id ends in an older -vN). */
+  older: boolean;
+  /** The protocol generation from the id's -vN suffix; null when the id has none. */
+  version: number | null;
   series: ClassSeries[];
   /** Number of trials on the x axis. */
   trialCount: number;
@@ -183,6 +189,39 @@ function emptyFrame(structure: ProtocolStructure): { trialCount: number; catchTr
   };
 }
 
+/** The protocol generation the app runs now; shares from a lower one are marked as older. */
+export const CURRENT_PROTOCOL_VERSION = SUDDEN_45_V5.version;
+
+/** The generation in a preset id's `-vN` suffix (`rotation-sudden-45-v4` → 4), or null. */
+export function presetVersion(presetId: string): number | null {
+  const match = /-v(\d+)$/.exec(presetId);
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * A readable name for a preset id, for the protocol list and the legend:
+ * `rotation-gradual-45-v4` → "Gradual 0°→45°", `rotation-sudden-30-custom-quick-v5`
+ * → "Custom: sudden 30°, Quick length". Unrecognised ids are shown as they are.
+ */
+export function presetName(presetId: string): string {
+  const match = /^rotation-(sudden|gradual|quickdemo)-(-?\d+)(-custom((?:-[a-z]+)*))?-v\d+$/.exec(presetId);
+  if (!match) return presetId;
+  const [, schedule, angle, custom, flags = ''] = match;
+  if (custom) {
+    const notes = [`${schedule} ${angle}°`];
+    for (const flag of flags.split('-').filter(Boolean)) {
+      if (flag === 'quick') notes.push('Quick length');
+      else if (flag === 'extended') notes.push('Extended length');
+      else if (flag === 'aehidden') notes.push('cursor hidden in aftereffect');
+      else if (flag === 'nocatch') notes.push('no catch trials');
+      else notes.push(flag);
+    }
+    return `Custom: ${notes.join(', ')}`;
+  }
+  if (schedule === 'quickdemo') return `Quick Demo (sudden ${angle}°)`;
+  return schedule === 'sudden' ? `Sudden ${angle}°` : `Gradual 0°→${angle}°`;
+}
+
 /** Group a class's sessions into views. Pure. */
 export function buildClassModel(sessions: readonly ClassSession[]): ClassModel {
   const byPreset = new Map<string, ClassSession[]>();
@@ -200,8 +239,10 @@ export function buildClassModel(sessions: readonly ClassSession[]): ClassModel {
   const standardTrials = standardLayout.trialCount || frame.trialCount;
   const standard: ClassViewModel = {
     key: 'standard',
-    label: 'Standard versions: sudden and gradual',
+    label: 'Current version: sudden and gradual',
     standard: true,
+    older: false,
+    version: CURRENT_PROTOCOL_VERSION,
     series: [
       buildSeries('sudden', SUDDEN_45_V5.id, 'Sudden 45°', 0, sudden, standardTrials),
       buildSeries('gradual', GRADUAL_45_V5.id, 'Gradual 0°→45°', 1, gradual, standardTrials),
@@ -214,21 +255,27 @@ export function buildClassModel(sessions: readonly ClassSession[]): ClassModel {
 
   const others: ClassViewModel[] = [...byPreset.entries()]
     .filter(([presetId]) => presetId !== SUDDEN_45_V5.id && presetId !== GRADUAL_45_V5.id)
-    .sort(([a], [b]) => a.localeCompare(b))
     .map(([presetId, list]) => {
       const layout = layoutOf(list);
+      const version = presetVersion(presetId);
+      const older = version !== null && version < CURRENT_PROTOCOL_VERSION;
+      const name = presetName(presetId);
       return {
         key: presetId,
-        label: presetId,
+        label: older ? `${name}, older version (v${version})` : name,
         standard: false,
+        older,
+        version,
         // Always the first series colour: there is only one series in such a view.
-        series: [buildSeries('only', presetId, presetId, 0, list, layout.trialCount)],
+        series: [buildSeries('only', presetId, name, 0, list, layout.trialCount)],
         trialCount: layout.trialCount,
         catchTrials: layout.catchTrials,
         bands: layout.bands,
         sessionCount: list.length,
       };
-    });
+    })
+    // Current protocols before older ones; newest generation first, then by name.
+    .sort((a, b) => Number(a.older) - Number(b.older) || (b.version ?? 0) - (a.version ?? 0) || a.label.localeCompare(b.label));
 
   return { total: sessions.length, views: [standard, ...others] };
 }

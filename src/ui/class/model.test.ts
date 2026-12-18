@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassSession, WirePhase, WireTrial } from '../../core/classWire';
 import { GRADUAL_45_V5, QUICK_DEMO_45_V5, SUDDEN_45_V5 } from '../../core/presets';
-import { MAX_LINES_PER_SERIES, bandOfTrial, buildClassModel, chartRows, meanSd, valueOf } from './model';
+import { MAX_LINES_PER_SERIES, bandOfTrial, buildClassModel, chartRows, meanSd, presetName, presetVersion, valueOf } from './model';
 
 /** The standard layout: 8 baseline, 24 rotated (catch at trials 20 and 28), 8 aftereffect. */
 const PHASE_OF = (i: number): WirePhase => (i < 8 ? 'baseline' : i < 32 ? 'adaptation' : 'aftereffect');
@@ -106,6 +106,35 @@ describe('buildClassModel', () => {
     expect(sudden.catchError.n).toBe(2);
     expect(sudden.catchError.mean).toBe(-13);
     expect(sudden.firstAftereffect).toEqual({ n: 1, mean: -12, sd: null });
+  });
+
+  it('marks shares from an older protocol generation and lists them after the current ones', () => {
+    const model = buildClassModel([
+      session('rotation-sudden-45-v4', constant(1)),
+      session('rotation-sudden-30-custom-quick-aehidden-v5', constant(2)),
+      session('rotation-gradual-45-v4', constant(3)),
+      session('rotation-sudden-45-v3', constant(4)),
+      session(SUDDEN_45_V5.id, constant(5)),
+    ]);
+    expect(model.views.map((v) => [v.label, v.older, v.version])).toEqual([
+      ['Current version: sudden and gradual', false, 5],
+      ['Custom: sudden 30°, Quick length, cursor hidden in aftereffect', false, 5],
+      ['Gradual 0°→45°, older version (v4)', true, 4],
+      ['Sudden 45°, older version (v4)', true, 4],
+      ['Sudden 45°, older version (v3)', true, 3],
+    ]);
+    // Never pooled with the current version, whatever the label.
+    expect(model.views[0].sessionCount).toBe(1);
+    expect(model.views[3].series[0].label).toBe('Sudden 45°');
+  });
+
+  it('names preset ids readably and leaves unknown ones as they are', () => {
+    expect(presetName('rotation-gradual-45-v4')).toBe('Gradual 0°→45°');
+    expect(presetName(QUICK_DEMO_45_V5.id)).toBe('Quick Demo (sudden 45°)');
+    expect(presetName('rotation-gradual-30-custom-extended-nocatch-v5')).toBe('Custom: gradual 30°, Extended length, no catch trials');
+    expect(presetName('something-else')).toBe('something-else');
+    expect(presetVersion('rotation-sudden-45-v4')).toBe(4);
+    expect(presetVersion('something-else')).toBeNull();
   });
 
   it('reads the layout of another protocol from its own sessions', () => {
