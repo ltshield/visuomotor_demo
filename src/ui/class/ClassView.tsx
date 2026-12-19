@@ -329,15 +329,16 @@ function ClassChart({ view }: { view: ClassViewModel }) {
 // Summary statistics and the table view
 // ---------------------------------------------------------------------------
 
-function SummaryPanel({ view, total }: { view: ClassViewModel; total: number }) {
+function SummaryPanel({ view }: { view: ClassViewModel }) {
   const cell = (stats: MeanSd) => (stats.mean === null ? '–' : `${meanText(stats)}  (n = ${stats.n})`);
   return (
     <section className="card" data-testid="class-summary">
       <h2>Summary</h2>
       <dl className="class-counts">
         <div>
-          <dt>Submissions</dt>
-          <dd data-testid="class-total">{total}</dd>
+          <dt>{view.older ? 'Submissions to this older version' : 'Submissions'}</dt>
+          {/* This view only: shares from other protocols and older versions are counted in their own views. */}
+          <dd data-testid="class-total">{view.sessionCount}</dd>
         </div>
         {view.series.map((series) => (
           <div key={series.key}>
@@ -668,7 +669,7 @@ export function ClassView({ code, fetchImpl, pollMs = POLL_MS }: ClassViewProps)
         <TrialMeansTable view={view} />
       </section>
 
-      <SummaryPanel view={view} total={model.total} />
+      <SummaryPanel view={view} />
 
       <p className="small muted class-footer">
         Anonymous by design: students share a summary only if they choose to, with no name, account or computer details,

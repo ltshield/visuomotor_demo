@@ -145,6 +145,8 @@ describe('class view', () => {
     expect(options).toEqual(['Current version: sudden and gradual (1)', 'Custom: sudden 30° (1)']);
     expect(screen.getByTestId('class-catch-sudden').textContent).toContain('−10%');
     expect(screen.queryByTestId('class-older')).toBeNull();
+    // Each view counts its own submissions, never the other protocol's.
+    expect(screen.getByTestId('class-total').textContent).toBe('1');
   });
 
   it('opens on the current version and lists shares from older versions separately, marked as older', async () => {
@@ -171,12 +173,17 @@ describe('class view', () => {
     // The default view is empty and says where the earlier shares are.
     expect(screen.getByTestId('class-empty').textContent).toContain('Nobody has shared with the current version yet');
     expect(screen.queryByTestId('class-older')).toBeNull();
+    // The count is this view's only: the three older shares are not counted here.
+    expect(screen.getByTestId('class-total').textContent).toBe('0');
 
     fireEvent.change(select, { target: { value: 'rotation-sudden-45-v4' } });
     expect(screen.getByTestId('class-older').textContent).toContain('Older version (v4)');
+    expect(screen.getByTestId('class-total').textContent).toBe('2');
+    expect(screen.getByTestId('class-summary').textContent).toContain('Submissions to this older version');
     fireEvent.click(screen.getByRole('button', { name: 'Show the current version' }));
     expect(select.value).toBe('standard');
     expect(screen.queryByTestId('class-older')).toBeNull();
+    expect(screen.getByTestId('class-total').textContent).toBe('0');
   });
 });
 
