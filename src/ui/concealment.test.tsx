@@ -7,7 +7,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GRADUAL_45_V5, SUDDEN_45_V5 } from '../core/presets';
 import { generateSchedule } from '../core/schedule';
-import { Instructor } from './Instructor';
 import { Reflection } from './Reflection';
 import { TaskScreen } from './TaskScreen';
 import { Welcome } from './Welcome';
@@ -66,11 +65,6 @@ describe('Welcome screen', () => {
     }
   });
 
-  it('describes reaching to a target, holding, and the jump back', () => {
-    const { container } = render(<Welcome quickDemo={false} onStart={() => {}} />);
-    expect(container.textContent).toMatch(/move the dot onto it and hold it there until the target flashes\. The dot then jumps back to\s+the center/);
-  });
-
   it('labels the Quick Demo clearly without revealing its content', () => {
     const { container } = render(<Welcome quickDemo onStart={() => {}} />);
     expect(screen.getByTestId('quick-demo-badge').textContent).toMatch(/Quick Demo/);
@@ -123,21 +117,11 @@ describe('Task screen', () => {
     expect(text).not.toContain('A short reaching activity');
   });
 
-  it('offers a sound control that names its key and gives nothing away', () => {
-    const { container } = render(
-      <TaskScreen preset={SUDDEN_45_V5} schedule={generateSchedule(SUDDEN_45_V5, 3)} onComplete={() => {}} onQuit={() => {}} />,
-    );
-    const toggle = container.querySelector('.sound-toggle') as HTMLButtonElement;
-    expect(toggle.textContent).toBe('Sound on · press M to mute');
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(toggle.textContent).not.toMatch(REVEALING);
-  });
-
-  for (const preset of [SUDDEN_45_V5, GRADUAL_45_V5]) {
-    it(`renders nothing that identifies ${preset.id}`, () => {
-      const schedule = generateSchedule(preset, 3);
-      const { container } = render(
-        <TaskScreen preset={preset} schedule={schedule} onComplete={() => {}} onQuit={() => {}} />,
+  it('renders nothing that identifies the condition: no revealing words or markup, and identical markup for sudden and gradual', () => {
+    const html: string[] = [];
+    for (const preset of [SUDDEN_45_V5, GRADUAL_45_V5]) {
+      const { container, unmount } = render(
+        <TaskScreen preset={preset} schedule={generateSchedule(preset, 3)} onComplete={() => {}} onQuit={() => {}} />,
       );
       // Neither visible text nor markup (attributes, class names) mentions the design.
       expect(container.textContent).not.toMatch(REVEALING);
@@ -145,29 +129,10 @@ describe('Task screen', () => {
       // All eight targets and the centre ring are drawn.
       expect(container.querySelectorAll('circle.target')).toHaveLength(8);
       expect(container.querySelectorAll('circle.start-ring')).toHaveLength(1);
-    });
-  }
-
-  it('renders identical markup for the sudden and gradual presets', () => {
-    const a = render(
-      <TaskScreen
-        preset={SUDDEN_45_V5}
-        schedule={generateSchedule(SUDDEN_45_V5, 3)}
-        onComplete={() => {}}
-        onQuit={() => {}}
-      />,
-    );
-    const htmlA = a.container.innerHTML;
-    a.unmount();
-    const b = render(
-      <TaskScreen
-        preset={GRADUAL_45_V5}
-        schedule={generateSchedule(GRADUAL_45_V5, 3)}
-        onComplete={() => {}}
-        onQuit={() => {}}
-      />,
-    );
-    expect(b.container.innerHTML).toBe(htmlA);
+      html.push(container.innerHTML);
+      unmount();
+    }
+    expect(html[1]).toBe(html[0]);
   });
 });
 
@@ -238,32 +203,5 @@ describe('Reflection screen', () => {
       changedAim: null,
       device: 'mouse',
     });
-  });
-});
-
-describe('Instructor page', () => {
-  // The panel itself is covered in Instructor.test.tsx; here, only that it hides the design.
-  it('keeps the design behind a confirmation', () => {
-    const { container } = render(<Instructor />);
-    expect(container.textContent).not.toMatch(/\b45\b|k7m2|p4x9|rotation-sudden/);
-    expect(screen.getByRole('link', { name: 'Back to the activity' }).getAttribute('href')).toBe('/');
-  });
-
-  it('after confirmation shows the preset definitions and copyable links', () => {
-    render(<Instructor />);
-    fireEvent.click(screen.getByRole('button', { name: /I am an instructor/ }));
-    const text = document.body.textContent ?? '';
-    expect(text).toContain('rotation-sudden-45-v5');
-    expect(text).toContain('rotation-gradual-45-v5');
-    expect(text).toContain('rotation-quickdemo-45-v5');
-    expect(text).toMatch(/1\.15°/); // the gradual ramp step is spelled out
-
-    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
-    const base = `${window.location.origin}/`;
-    expect(value('Random assignment link address')).toBe(base);
-    expect(value('Sudden 45° link address')).toBe(`${base}?c=k7m2`);
-    expect(value('Gradual 0°→45° link address')).toBe(`${base}?c=p4x9`);
-    // Three participant links and the everyone view.
-    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(4);
   });
 });

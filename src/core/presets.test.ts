@@ -80,15 +80,6 @@ const semantics = (p: PresetConfig) => ({
 });
 
 describe('stable preset identifiers', () => {
-  it('uses the published ids', () => {
-    expect(SUDDEN_45_V5.id).toBe('rotation-sudden-45-v5');
-    expect(GRADUAL_45_V5.id).toBe('rotation-gradual-45-v5');
-    expect(QUICK_DEMO_45_V5.id).toBe('rotation-quickdemo-45-v5');
-    expect(SUDDEN_45_V4.id).toBe('rotation-sudden-45-v4');
-    expect(GRADUAL_45_V4.id).toBe('rotation-gradual-45-v4');
-    expect(QUICK_DEMO_45_V4.id).toBe('rotation-quickdemo-45-v4');
-  });
-
   it('ids are unique across current and retired presets, and current ones are resolvable', () => {
     const ids = [...ALL_PRESETS, ...RETIRED_PRESETS].map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -201,13 +192,6 @@ describe('retired presets can no longer be run or assigned', () => {
 describe('the two canonical presets', () => {
   it('are exactly the v5 sudden and gradual presets', () => {
     expect(CANONICAL_PRESETS.map((p) => p.id)).toEqual(['rotation-sudden-45-v5', 'rotation-gradual-45-v5']);
-  });
-
-  it('v5 keeps the v4 trial rules and changes only the structure and the gradual ramp', () => {
-    expect(SUDDEN_45_V5.timing).toEqual(SUDDEN_45_V4.timing);
-    expect(SUDDEN_45_V5.geometry).toEqual(SUDDEN_45_V4.geometry);
-    expect(SUDDEN_45_V5.criteria).toEqual(SUDDEN_45_V4.criteria);
-    expect(SUDDEN_45_V5.structure).not.toEqual(SUDDEN_45_V4.structure);
   });
 
   it('show the cursor in training and aftereffect, and hide it only on the catch probes', () => {

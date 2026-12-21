@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import type { ClassSession, WirePhase, WireTrial } from '../../core/classWire';
 import { GRADUAL_45_V5, QUICK_DEMO_45_V5, SUDDEN_45_V5 } from '../../core/presets';
 import { MAX_LINES_PER_SERIES, bandOfTrial, buildClassModel, chartRows, meanSd, presetName, presetVersion, valueOf } from './model';
+import { buildClassSubmission } from '../../core/classShare';
+import { scriptedSessionRecord } from '../../core/testUtils';
 
 /** The standard layout: 8 baseline, 24 rotated (catch at trials 20 and 28), 8 aftereffect. */
 const PHASE_OF = (i: number): WirePhase => (i < 8 ? 'baseline' : i < 32 ? 'adaptation' : 'aftereffect');
@@ -208,5 +210,28 @@ describe('bandOfTrial', () => {
     expect(bandOfTrial(view, 20)?.phase).toBe('adaptation');
     expect(bandOfTrial(view, 80)?.phase).toBe('aftereffect');
     expect(bandOfTrial(view, 81)).toBeUndefined();
+  });
+});
+
+describe('a real 80-reach v5 share', () => {
+  // Built the way the browser builds it, from a scripted session of the standard sudden version.
+  const sub = buildClassSubmission({ ...scriptedSessionRecord('k7m2', () => 0), sessionId: '6f1c2a9e-3b7d-4c10-9a55-0e2f8d7b6a41' }, 'NEURO451', new Date('2026-12-01T12:00:00Z'));
+  const share: ClassSession = { presetId: sub.presetId, rotationDeg: sub.rotationDeg, trialTier: sub.trialTier, consciousAdjustment: null, trials: sub.trials };
+  const view = buildClassModel([share]).views[0];
+
+  it('lands in the current-version view, laid out as the protocol runs: 1–16, 17–64, 65–80, probes at 59 and 63', () => {
+    expect(view.standard).toBe(true);
+    expect(view.sessionCount).toBe(1);
+    expect(view.trialCount).toBe(80);
+    expect(view.catchTrials).toEqual([59, 63]);
+    expect(view.bands.map((b) => [b.phase, b.firstTrial, b.lastTrial])).toEqual([['baseline', 1, 16], ['adaptation', 17, 64], ['aftereffect', 65, 80]]);
+  });
+
+  it('plots every reach, and summarises the probes and the first aftereffect reach from that student', () => {
+    const sudden = view.series[0];
+    expect(sudden.perTrial).toHaveLength(80);
+    expect(sudden.perTrial.every((m) => m.n === 1)).toBe(true);
+    expect(sudden.catchError.n).toBe(1);
+    expect(sudden.firstAftereffect.mean).toBeCloseTo(sub.trials[64].pe!, 9);
   });
 });

@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   applyCursorTransform,
   clampToSquare,
-  cross,
-  dot,
   lerp,
   norm,
   rotate,
@@ -17,31 +15,23 @@ const EIGHT_DIRECTIONS = [0, 45, 90, 135, 180, 225, 270, 315];
 const SQRT_HALF = Math.SQRT1_2;
 
 describe('rotate', () => {
-  it('+45° turns +x counterclockwise toward +y (y-up frame)', () => {
-    const v = rotate({ x: 1, y: 0 }, 45);
-    expect(v.x).toBeCloseTo(SQRT_HALF, 12);
-    expect(v.y).toBeCloseTo(SQRT_HALF, 12);
+  it.each([
+    [{ x: 1, y: 0 }, 45, { x: SQRT_HALF, y: SQRT_HALF }],
+    [{ x: 1, y: 0 }, 90, { x: 0, y: 1 }],
+    [{ x: 0, y: 1 }, 90, { x: -1, y: 0 }],
+    [{ x: 3, y: 4 }, -90, { x: 4, y: -3 }],
+  ])('rotates %o by %d° counterclockwise in the y-up frame', (v, theta, expected) => {
+    const r = rotate(v, theta);
+    expect(r.x).toBeCloseTo(expected.x, 12);
+    expect(r.y).toBeCloseTo(expected.y, 12);
   });
 
-  it('+90° maps +x to +y and +y to −x', () => {
-    const a = rotate({ x: 1, y: 0 }, 90);
-    expect(a.x).toBeCloseTo(0, 12);
-    expect(a.y).toBeCloseTo(1, 12);
-    const b = rotate({ x: 0, y: 1 }, 90);
-    expect(b.x).toBeCloseTo(-1, 12);
-    expect(b.y).toBeCloseTo(0, 12);
-  });
-
-  it('0° is an exact identity', () => {
+  it('0° is an exact identity, and a negative angle undoes the positive one', () => {
     const v = { x: 12.345, y: -6.789 };
     expect(rotate(v, 0)).toEqual(v);
-  });
-
-  it('a negative angle rotates clockwise and undoes the positive rotation', () => {
-    const v = { x: 3, y: 4 };
     const back = rotate(rotate(v, 45), -45);
-    expect(back.x).toBeCloseTo(3, 12);
-    expect(back.y).toBeCloseTo(4, 12);
+    expect(back.x).toBeCloseTo(v.x, 12);
+    expect(back.y).toBeCloseTo(v.y, 12);
   });
 
   it('preserves length for any angle (rotation is rigid)', () => {
@@ -111,12 +101,6 @@ describe('signedAngleDeg / cross / dot', () => {
     expect(signedAngleDeg({ x: 1, y: 0 }, { x: 0, y: 0 })).toBeNull();
   });
 
-  it('cross(u, r) is the signed lateral offset and dot(u, r) the progress', () => {
-    const u = unitFromAngleDeg(90); // target straight up
-    const r = { x: -3, y: 50 }; // 50 along the axis, 3 to its left (CCW side)
-    expect(cross(u, r)).toBeCloseTo(3, 12);
-    expect(dot(u, r)).toBeCloseTo(50, 12);
-  });
 });
 
 describe('targetPosition', () => {

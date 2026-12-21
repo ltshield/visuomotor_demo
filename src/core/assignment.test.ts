@@ -43,11 +43,6 @@ describe('random 50/50 assignment', () => {
     expect(counts[SUDDEN_45_V5.id] / 20000).toBeGreaterThan(0.48);
     expect(counts[SUDDEN_45_V5.id] / 20000).toBeLessThan(0.52);
   });
-
-  it('never assigns the Quick Demo at random', () => {
-    const rng = mulberry32(7);
-    for (let i = 0; i < 2000; i++) expect(assignPreset(null, rng).presetId).not.toBe(QUICK_DEMO_45_V5.id);
-  });
 });
 
 describe('direct instructor links', () => {

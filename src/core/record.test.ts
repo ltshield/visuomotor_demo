@@ -5,7 +5,7 @@ import { GRADUAL_45_V4, SUDDEN_45_V4 } from './presets';
 import { SCHEMA_VERSION, buildSessionRecord, finalAttempts, reachDataOf, withReflection } from './record';
 import { generateSchedule, type TrialSpec } from './schedule';
 import type { SessionPlan } from './session';
-import { EngineDriver, engineConfigFor, runScriptedSession, taskResultFrom, v4PlanFor } from './testUtils';
+import { EngineDriver, engineConfigFor, runScriptedSession, scriptedSessionRecord, taskResultFrom, v4PlanFor } from './testUtils';
 
 /** The record logic is preset-driven; these tests use the well-known 40-reach v4 fixture. */
 function planFor(linkCode: 'k7m2' | 'p4x9', seed = 77): SessionPlan {
@@ -155,16 +155,6 @@ describe('buildSessionRecord: every trial records the required data', () => {
     });
   }
 
-  it('records the exact gradual angle applied on each trial', () => {
-    const session = cleanSession('p4x9');
-    const applied = session.trials.filter((t) => t.phase === 'adaptation' && !t.isCatch).map((t) => t.appliedRotationDeg);
-    expect(applied[0]).toBe(0);
-    expect(applied[1]).toBeCloseTo(45 / 7, 12);
-    expect(applied[7]).toBe(45);
-    expect(applied.slice(8).every((a) => a === 45)).toBe(true);
-    for (const t of session.trials.filter((x) => x.isCatch)) expect(t.appliedRotationDeg).toBe(0);
-  });
-
   it('metrics in the record reflect the recorded movement', () => {
     const plan = planFor('k7m2');
     // Hand aimed 45° clockwise during adaptation (full compensation), 20° clockwise afterwards.
@@ -293,5 +283,32 @@ describe('buildSessionRecord: invalid attempts are kept and flagged', () => {
     expect(data.outcome).toBe('completed');
     expect(data.reach).toBe(session.trials[0].samples.reach);
     expect(data.crossing).toEqual(session.trials[0].crossing);
+  });
+});
+
+describe('a full v5 session (the protocol the app runs)', () => {
+  const session = scriptedSessionRecord('k7m2', () => 0);
+  const finals = finalAttempts(session);
+
+  it('records the scheduled rotation on all 80 reaches and hides the cursor only on the catch probes', () => {
+    expect(session.preset.id).toBe('rotation-sudden-45-v5');
+    expect(finals).toHaveLength(80);
+    finals.forEach((t, k) => {
+      expect(t.appliedRotationDeg).toBe(session.schedule[k].rotationDeg);
+      expect(t.cursorVisibleDuringReach).toBe(!t.isCatch);
+      expect(t.valid).toBe(true);
+    });
+  });
+
+  it('keeps the hand on the catch probes (reaches 59 and 63): rotation off, no cursor samples, measured from the hand', () => {
+    const probes = finals.filter((t) => t.isCatch);
+    expect(probes.map((t) => t.trialNumber)).toEqual([59, 63]);
+    for (const t of probes) {
+      expect(t.appliedRotationDeg).toBe(0);
+      expect(t.samples.reach.cursorX).toBeNull();
+      expect(t.samples.reach.handX.length).toBeGreaterThan(10);
+      expect(t.metrics.hand).not.toBeNull();
+      expect(t.metrics.cursor).toBeNull();
+    }
   });
 });

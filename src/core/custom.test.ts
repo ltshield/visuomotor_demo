@@ -84,33 +84,6 @@ describe('canonical preset protection', () => {
     }
   });
 
-  it('CHANGING ANY ONE SETTING of a canonical preset yields a custom preset with a new id', () => {
-    for (const canonical of [NAMED_PRESETS[0], NAMED_PRESETS[1]]) {
-      const base = canonical.settings;
-      const variants: InstructorSettings[] = [
-        ...ANGLE_OPTIONS.filter((a) => a !== base.angleDeg).map((angleDeg) => ({ ...base, angleDeg })),
-        ...TIER_OPTIONS.filter((t) => t !== base.tier).map((tier) => ({ ...base, tier })),
-        { ...base, aftereffect: 'hidden' },
-        { ...base, catchTrials: false },
-      ];
-      expect(variants).toHaveLength(7);
-      for (const settings of variants) {
-        const preset = resolvePreset(settings);
-        // A sudden Quick-length session IS the shipped Quick Demo; everything else is custom.
-        if (preset === QUICK_DEMO_45_V5) continue;
-        expect(preset.kind).toBe('custom');
-        expect(preset.id).toContain('-custom-');
-        expect(CANONICAL_IDS).not.toContain(preset.id);
-        expect(preset.id).not.toBe(canonical.preset.id);
-      }
-    }
-  });
-
-  it('gives the brief’s example a recognisable id', () => {
-    expect(customPresetId({ ...DEFAULT_SETTINGS, angleDeg: 30 })).toBe('rotation-sudden-30-custom-v5');
-    expect(resolvePreset({ ...DEFAULT_SETTINGS, angleDeg: 30 }).id).toBe('rotation-sudden-30-custom-v5');
-  });
-
   it('NO combination other than the canonical two ever carries a canonical id', () => {
     for (const settings of ALL_SETTINGS) {
       const preset = resolvePreset(settings);
@@ -152,6 +125,7 @@ describe('canonical preset protection', () => {
     expect(customPresetId({ ...DEFAULT_SETTINGS, tier: 'quick', angleDeg: 15 })).toBe('rotation-sudden-15-custom-quick-v5');
     expect(customPresetId({ ...DEFAULT_SETTINGS, catchTrials: false })).toBe('rotation-sudden-45-custom-nocatch-v5');
     expect(customPresetId(HIDDEN_AE)).toBe('rotation-sudden-45-custom-aehidden-v5');
+    expect(resolvePreset({ ...DEFAULT_SETTINGS, angleDeg: 30 }).id).toBe('rotation-sudden-30-custom-v5');
   });
 });
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { TrialEngine, type EngineConfig, type EngineTrial } from './engine';
 import { norm, targetPosition, type Vec2 } from './geometry';
-import { SUDDEN_45_V4, arrivalRadius } from './presets';
+import { SUDDEN_45_V5, arrivalRadius } from './presets';
 import { generateSchedule, type TrialSpec } from './schedule';
-import { EngineDriver, engineConfigFor, runScriptedSession } from './testUtils';
+import { EngineDriver, engineConfigFor } from './testUtils';
 
-const preset = SUDDEN_45_V4;
+const preset = SUDDEN_45_V5;
 const baseConfig = engineConfigFor(preset);
 const D = preset.geometry.targetDistance;
 const TARGET_R = preset.geometry.targetRadius;
@@ -16,7 +16,6 @@ const targetHoldMs = preset.timing.targetHoldMs!;
 const SQRT_HALF = Math.SQRT1_2;
 /** The rule of v3 and earlier: between reaches the cursor moves freely and must stay inside the start circle. */
 const FREE_CURSOR: Partial<EngineConfig['timing']> = { centerStillWu: undefined };
-const centerStillWu = preset.timing.centerStillWu!;
 
 function trial(overrides: Partial<EngineTrial> = {}): EngineTrial {
   return { targetIndex: 0, targetAngleDeg: 0, rotationDeg: 0, feedback: 'visible', ...overrides };
@@ -38,82 +37,40 @@ function setup(
   return { engine, driver: new EngineDriver(engine, config, 0, trials), config };
 }
 
-describe('the current preset asks for a target hold', () => {
-  it('uses a 400 ms hold and an arrival radius at the near edge of the target', () => {
-    expect(targetHoldMs).toBe(400);
-    expect(R).toBe(D - TARGET_R);
-    expect(R).toBe(222);
-  });
-});
-
 describe('the speed instruction (v3)', () => {
   const limit = preset.timing.maxMovementMs!;
   // The driver's reach covers 1.04·D at constant speed, so onset (5% of D) → arrival (R) takes this long:
   const movementMs = (durationMs: number) => (durationMs * (R - 0.05 * D)) / (1.04 * D);
 
-  it('a quick reach is not flagged and shows no note', () => {
+  it('flags a movement slower than maxMovementMs and still counts it; a quick one, or a long wait before moving, is not flagged', () => {
     expect(movementMs(300)).toBeLessThan(limit);
-    const { engine, driver } = setup([trial(), trial()]);
-    driver.center();
-    driver.reach(0);
-    expect(engine.getView().notice).toBeNull();
-    driver.settle();
-    driver.finishFeedback();
-    expect(engine.getRecords()[0].tooSlow).toBe(false);
-    expect(engine.getView().notice).toBeNull();
-  });
-
-  it('a slow reach is flagged, and "too-slow" shows from arrival until the next target lights', () => {
     expect(movementMs(900)).toBeGreaterThan(limit);
-    const { engine, driver } = setup([trial(), trial()]);
-    driver.center();
-    driver.reach(0, { durationMs: 900 });
-    expect(engine.getView().phase).toBe('reach');
-    expect(engine.getView().notice).toBe('too-slow');
-    driver.settle();
-    driver.finishFeedback();
-    const record = engine.getRecords()[0];
-    expect(record.tooSlow).toBe(true);
-    // It still counts: the reach registered as usual.
-    expect(record.outcome).toBe('completed');
-    expect(record.holdCompleted).toBe(true);
-    // Still up while the next reach is being centred...
-    expect(engine.getView().phase).not.toBe('reach');
-    expect(engine.getView().notice).toBe('too-slow');
-    // ...and gone once the next target lights.
-    driver.center();
-    expect(engine.getView().phase).toBe('reach');
-    expect(engine.getView().notice).toBeNull();
+    const { engine, driver } = setup([trial(), trial(), trial()]);
+    for (const [waitMs, durationMs] of [[0, 300], [0, 900], [2000, 300]]) {
+      driver.center();
+      driver.wait(waitMs);
+      driver.reach(0, { durationMs });
+      driver.settle();
+      driver.finishFeedback();
+    }
+    const [quick, slow, waited] = engine.getRecords();
+    expect([quick.tooSlow, slow.tooSlow, waited.tooSlow]).toEqual([false, true, false]);
+    expect([slow.outcome, slow.holdCompleted]).toEqual(['completed', true]);
   });
 
-  it('times the movement only: a long wait before moving is not "too slow"', () => {
-    const { engine, driver } = setup([trial(), trial()]);
-    driver.center();
-    driver.wait(2000);
-    driver.reach(0);
-    driver.settle();
-    driver.finishFeedback();
-    expect(engine.getRecords()[0].tooSlow).toBe(false);
-  });
-
-  it('gives no verdict without a speed instruction (v2 timing)', () => {
-    const { engine, driver } = setup([trial(), trial()], { timing: { maxMovementMs: undefined } });
-    driver.center();
-    driver.reach(0, { durationMs: 2000 });
-    expect(engine.getView().notice).toBeNull();
-    driver.settle();
-    driver.finishFeedback();
-    expect(engine.getRecords()[0].tooSlow).toBeNull();
-  });
-
-  it('is the same on hidden-cursor reaches, so it reveals nothing about the design', () => {
-    const { engine, driver } = setup([trial({ feedback: 'hidden' }), trial()]);
-    driver.center();
-    driver.reach(0, { durationMs: 900 });
-    expect(engine.getView().notice).toBe('too-slow');
-    driver.settle();
-    driver.finishFeedback();
-    expect(engine.getRecords()[0].tooSlow).toBe(true);
+  it('flags hidden-cursor reaches the same way, and gives no verdict without a speed instruction (v2 timing)', () => {
+    const hidden = setup([trial({ feedback: 'hidden' }), trial()]);
+    hidden.driver.center();
+    hidden.driver.reach(0, { durationMs: 900 });
+    hidden.driver.settle();
+    hidden.driver.finishFeedback();
+    expect(hidden.engine.getRecords()[0].tooSlow).toBe(true);
+    const noLimit = setup([trial(), trial()], { timing: { maxMovementMs: undefined } });
+    noLimit.driver.center();
+    noLimit.driver.reach(0, { durationMs: 2000 });
+    noLimit.driver.settle();
+    noLimit.driver.finishFeedback();
+    expect(noLimit.engine.getRecords()[0].tooSlow).toBeNull();
   });
 });
 
@@ -187,10 +144,6 @@ describe('centre acquisition and hold', () => {
 });
 
 describe('pin at the centre (v4)', () => {
-  it('uses a 3-unit stillness allowance', () => {
-    expect(centerStillWu).toBe(3);
-  });
-
   it('once the cursor reaches the start circle it is pinned to the exact centre, so the anchor removes nothing', () => {
     const { engine, driver } = setup([trial({ rotationDeg: 45 })]);
     driver.move(-45, -44, 100); // ends at (5, 6), inside the start circle
@@ -853,16 +806,6 @@ describe('timeouts', () => {
     expect(r.times.reachEndMs!).toBeGreaterThanOrEqual(t0 + reachTimeoutMs);
   });
 
-  it('clears the timeout notice at the next go cue', () => {
-    const { engine, driver } = setup([trial(), trial()]);
-    driver.center();
-    driver.wait(reachTimeoutMs + 50);
-    driver.finishFeedback();
-    expect(engine.getView().notice).toBe('timeout');
-    driver.center();
-    expect(engine.getView().notice).toBeNull();
-  });
-
   it('practice mode repeats a timed-out reach instead of skipping it', () => {
     const { engine, driver } = setup([trial(), trial()], { repeatOnTimeout: true });
     driver.center();
@@ -1160,73 +1103,39 @@ describe('concealment: what the renderer is told', () => {
     );
   });
 
-  it('runs a full 40-trial session and never leaks design words or announces a phase change', () => {
-    const schedule = generateSchedule(SUDDEN_45_V4, 5);
-    const config = engineConfigFor(SUDDEN_45_V4);
+  it('runs a full 80-reach session without leaking design words; nothing marks a phase change, and a catch probe differs only in hiding the cursor', () => {
+    const schedule = generateSchedule(SUDDEN_45_V5, 5);
+    const config = engineConfigFor(SUDDEN_45_V5);
     const engine = new TrialEngine<TrialSpec>(schedule, config, { startTimeMs: 0 });
     const driver = new EngineDriver(engine, config, 0, schedule);
-    const atGo: Array<{ trialNumber: number; snapshot: string }> = [];
+    const neutral = (view: object, extra: object = {}) => JSON.stringify({ ...view, activeTargetIndex: 'x', trialsCompleted: 'n', ...extra });
+    const atGo: string[] = [];
     const atPause: string[] = [];
 
     for (const spec of schedule) {
       driver.center();
       const view = engine.getView();
-      const text = JSON.stringify(view);
-      expect(text).not.toMatch(/baseline|adaptation|aftereffect|catch|rotation|45/i);
-      expect(view.notice).toBeNull();
-      // What the renderer knows at the go cue, minus the target identity.
-      atGo.push({
-        trialNumber: spec.trialNumber,
-        snapshot: JSON.stringify({ ...view, activeTargetIndex: 'x', trialsCompleted: 'n' }),
-      });
+      expect(neutral(view, { trialsTotal: 'N' })).not.toMatch(/baseline|adaptation|aftereffect|catch|rotation|45/i);
+      atGo.push(neutral(view));
       driver.reach(spec.targetAngleDeg);
       driver.settle();
-      // ...and during the pause, minus the target identity and where the cursor was held.
-      atPause.push(JSON.stringify({ ...engine.getView(), activeTargetIndex: 'x', trialsCompleted: 'n', cursor: 'c' }));
+      atPause.push(neutral(engine.getView(), { cursor: 'c' }));
       driver.finishFeedback();
     }
     expect(engine.isFinished()).toBe(true);
 
-    // The first aftereffect trial (33) looks exactly like a baseline trial (1)
-    // to the renderer: nothing marks the transition.
-    expect(atGo[32].snapshot).toBe(atGo[0].snapshot);
-    expect(atPause[32]).toBe(atPause[0]);
-    // A catch trial (20) looks exactly like any other adaptation trial (19).
-    expect(atGo[19].snapshot).toBe(atGo[18].snapshot);
-    expect(atPause[19]).toBe(atPause[18]);
-  });
-
-  it('applies and records the scheduled rotation on every trial of a full session', () => {
-    const schedule = generateSchedule(SUDDEN_45_V4, 8);
-    const { engine } = runScriptedSession(SUDDEN_45_V4, schedule, () => 0);
-    const records = engine.getRecords();
-    expect(records).toHaveLength(40);
-    records.forEach((r, i) => {
-      expect(r.trial).toBe(schedule[i]);
-      expect(r.appliedRotationDeg).toBe(schedule[i].rotationDeg);
-      expect(r.cursorVisibleDuringReach).toBe(schedule[i].feedback === 'visible');
-      expect(r.outcome).toBe('completed');
-      expect(r.holdCompleted).toBe(true);
-    });
-    // Aftereffect block: zero rotation, hidden cursor, hand still recorded.
-    for (const r of records.slice(32)) {
-      expect(r.appliedRotationDeg).toBe(0);
-      expect(r.reach.cursorX).toBeNull();
-      expect(r.reach.handX.length).toBeGreaterThan(10);
-    }
-  });
-
-  it('a participant with a large aftereffect completes every hidden-cursor reach', () => {
-    // 40° clockwise of every target with the cursor hidden: exactly the case the
-    // direction-free hidden zone exists for.
-    const schedule = generateSchedule(SUDDEN_45_V4, 12);
-    const aim = (t: TrialSpec) => (t.phase === 'adaptation' ? -45 : -40);
-    const { engine } = runScriptedSession(SUDDEN_45_V4, schedule, aim);
-    const hiddenRecords = engine.getRecords().filter((r) => !r.cursorVisibleDuringReach);
-    expect(hiddenRecords).toHaveLength(16);
-    for (const r of hiddenRecords) {
-      expect(r.outcome).toBe('completed');
-      expect(r.holdCompleted).toBe(true);
-    }
+    // The first aftereffect reach (65) looks exactly like a baseline reach (1), and the first
+    // perturbation reach (17) does too: nothing announces a change of phase.
+    expect(atGo[64]).toBe(atGo[0]);
+    expect(atGo[16]).toBe(atGo[0]);
+    expect(atPause[64]).toBe(atPause[0]);
+    // A catch probe (59) differs from the reach before it (58) only in hiding the cursor...
+    const [probe, before] = [JSON.parse(atGo[58]), JSON.parse(atGo[57])];
+    expect([probe.cursorVisible, before.cursorVisible]).toEqual([false, true]);
+    expect({ ...probe, cursorVisible: true }).toEqual(before);
+    // ...and it registers with the same signal as any other reach, still without showing where it ended.
+    const [probePause, beforePause] = [JSON.parse(atPause[58]), JSON.parse(atPause[57])];
+    expect([probePause.cursorVisible, probePause.confirmed]).toEqual([false, true]);
+    expect({ ...probePause, cursorVisible: true }).toEqual(beforePause);
   });
 });

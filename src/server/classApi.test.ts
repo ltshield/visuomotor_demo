@@ -256,22 +256,12 @@ describe('POST /api/submit: stores correctly', () => {
     expect(everything).not.toMatch(/Ada|example\.edu|userAgent/);
   });
 
-  it('accepts the whole range of trial counts the protocols produce (16, 40, 64)', async () => {
-    const db = createTestD1();
-    for (const [n, tier, seed] of [[16, 'quick', 1], [40, 'standard', 2], [64, 'extended', 3]] as const) {
-      const s = submission({ trialTier: tier }, seed);
-      s.trials = Array.from({ length: n }, (_, i) => ({ ...s.trials[i % 40], i }));
-      expect((await submitOk(db, s)).trials).toBe(n);
-    }
-    expect(db.rows<{ n: number }>('SELECT COUNT(*) AS n FROM trial_errors')[0].n).toBe(120);
-  });
-
   it('costs a handful of statements however many reaches there are', async () => {
     const db = createTestD1();
     await submitOk(db, submission({}, 1)); // includes the one-off schema check
     const before = db.statementsRun;
     const big = submission({ trialTier: 'extended' }, 2);
-    big.trials = Array.from({ length: 64 }, (_, i) => ({ ...big.trials[i % 40], i }));
+    big.trials = Array.from({ length: 120 }, (_, i) => ({ ...big.trials[i % 40], i }));
     await submitOk(db, big);
     expect(db.statementsRun - before).toBe(6); // the code check, one count
   });
@@ -409,9 +399,9 @@ describe('POST /api/submit: rejects oversized payloads', () => {
     await expectError(await handleSubmit(request, { DB: db }), 413, 'payload_too_large');
   });
 
-  it('accepts the largest real submission comfortably', async () => {
+  it('accepts the largest real submission (120 reaches, the Extended length) comfortably', async () => {
     const big = submission({ trialTier: 'extended' });
-    big.trials = Array.from({ length: 100 }, (_, i) => ({ ...big.trials[i % 40], i, err: -123.45 }));
+    big.trials = Array.from({ length: 120 }, (_, i) => ({ ...big.trials[i % 40], i, err: -123.45 }));
     expect(JSON.stringify(big).length).toBeLessThan(MAX_BODY_BYTES / 4);
     await submitOk(createTestD1(), big);
   });

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { buildClassSubmission, fullRotationDeg, tierOfPreset } from './classShare';
 import { parseSubmission } from './classWire';
 import { ALL_PRESETS, GRADUAL_45_V4, QUICK_DEMO_45_V4, SUDDEN_45_V4 } from './presets';
-import { finalAttempts, type SessionRecord } from './record';
+import { finalAttempts, seenPathErrorPct, type SessionRecord } from './record';
 import type { TrialSpec } from './schedule';
 import { scriptedSessionRecord, scriptedV4SessionRecord, type V4LinkCode } from './testUtils';
 
@@ -106,5 +106,26 @@ describe('protocol labels', () => {
       expect(['quick', 'standard', 'extended']).toContain(tierOfPreset(preset));
     }
     expect(fullRotationDeg(GRADUAL_45_V4)).toBe(45);
+  });
+});
+
+describe('the path error a v5 share carries (what the class view plots)', () => {
+  const s = { ...scriptedSessionRecord('k7m2', aim), sessionId: '6f1c2a9e-3b7d-4c10-9a55-0e2f8d7b6a41' };
+  const sub = buildClassSubmission(s, 'NEURO451', NOW);
+
+  it('is each reach’s displayed-cursor path error, exactly as the results page computes it, catch probes included', () => {
+    const finals = finalAttempts(s);
+    expect(sub.trials).toHaveLength(80);
+    sub.trials.forEach((t, k) => {
+      const expected = seenPathErrorPct(finals[k], s.preset.geometry.targetDistance);
+      expect(expected).not.toBeNull();
+      expect(t.pe).toBeCloseTo(expected!, 2);
+    });
+    // On a probe the cursor was hidden and unrotated, so the hand's path stands in for it.
+    expect(sub.trials.filter((t) => t.catch).every((t) => t.pe !== null)).toBe(true);
+  });
+
+  it('is accepted by the server as it is', () => {
+    expect(parseSubmission(JSON.parse(JSON.stringify(sub))).ok).toBe(true);
   });
 });

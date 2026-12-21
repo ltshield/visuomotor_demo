@@ -145,30 +145,23 @@ describe('straight-reach reference values', () => {
     expect(m.hand!.initialDirectionErrorDeg).toBeCloseTo(0, 6);
     expect(m.hand!.maxAbsLateralDeviation).toBeCloseTo(0, 6);
     expect(m.hand!.meanAbsLateralDeviation).toBeCloseTo(0, 6);
+    expect(m.hand!.meanSignedLateralDeviation).toBeCloseTo(0, 6);
     expect(m.hand!.pathLength).toBeCloseTo(R, 6); // measured to arrival, not to the end of the hold
     expect(m.hand!.pathEfficiency).toBeCloseTo(1, 6);
   });
 
-  it('a straight but misdirected reach has mean |lateral| of half its maximum', () => {
+  it('a straight but misdirected reach has a mean lateral deviation of half its maximum, with its side kept', () => {
     const m = metricsOf(recordReach({ targetAngleDeg: 90 }, 120));
     expect(m.hand!.maxAbsLateralDeviation).toBeCloseTo(R * sinDeg(30), 4);
     expect(m.hand!.meanAbsLateralDeviation).toBeCloseTo((R * sinDeg(30)) / 2, 4);
+    expect(m.hand!.meanSignedLateralDeviation).toBeCloseTo((R * sinDeg(30)) / 2, 4);
     expect(m.hand!.pathEfficiency).toBeCloseTo(1, 6); // straight, just aimed elsewhere
+    const cw = metricsOf(recordReach({ targetAngleDeg: 90 }, 60)).hand!;
+    expect(cw.meanSignedLateralDeviation).toBeCloseTo(-(R * sinDeg(30)) / 2, 4);
   });
 });
 
 describe('whole-path error (mean signed lateral deviation)', () => {
-  it('is zero for a straight reach to the target', () => {
-    expect(metricsOf(recordReach({ targetAngleDeg: 225 }, 225)).hand!.meanSignedLateralDeviation).toBeCloseTo(0, 6);
-  });
-
-  it('keeps the side: half the final deviation for a straight misdirected reach, signed', () => {
-    const ccw = metricsOf(recordReach({ targetAngleDeg: 90 }, 120)).hand!;
-    expect(ccw.meanSignedLateralDeviation).toBeCloseTo((R * sinDeg(30)) / 2, 4);
-    const cw = metricsOf(recordReach({ targetAngleDeg: 90 }, 60)).hand!;
-    expect(cw.meanSignedLateralDeviation).toBeCloseTo(-(R * sinDeg(30)) / 2, 4);
-  });
-
   it('counts a corrected reach that stayed on one side in full', () => {
     const bend = targetPosition(30, 100);
     const curved: Path = { x: [0, bend.x, D], y: [0, bend.y, 0], tMs: [0, 100, 300] };
@@ -194,13 +187,8 @@ describe('timing reference values', () => {
     expect(m.reactionTimeMs).toBeCloseTo((0.05 * D) / speed, 6);
     expect(m.movementDurationMs).toBeCloseTo((R - 0.05 * D) / speed, 6);
     expect(m.reactionTimeMs! + m.movementDurationMs!).toBeCloseTo(r.times.completionMs! - r.times.goCueMs!, 6);
-  });
-
-  it('movement duration does not include the hold: it stops at arrival', () => {
-    const r = recordReach({}, 0);
-    const m = metricsOf(r);
-    const holdMs = preset.timing.targetHoldMs!;
-    expect(r.times.holdCompletionMs! - r.times.completionMs!).toBeGreaterThanOrEqual(holdMs);
+    // The duration stops at arrival: the hold that follows is not part of it.
+    expect(r.times.holdCompletionMs! - r.times.completionMs!).toBeGreaterThanOrEqual(preset.timing.targetHoldMs!);
     expect(m.movementDurationMs).toBeCloseTo(r.times.completionMs! - r.times.movementOnsetMs!, 9);
   });
 
@@ -252,8 +240,10 @@ describe('outwardPath and alignPath', () => {
     expect(hand.x.length).toBe(r.crossing!.sampleIndex + 1);
     expect(hand.x.length).toBeLessThan(r.reach.tMs.length); // the settle and hold are not in it
     expect(hand.tMs[last]).toBe(r.crossing!.tMs);
-    // Starts at the anchored start.
+    // Starts at the anchored start, at the go cue, and never reaches into the hold.
     expect([hand.x[0], hand.y[0]]).toEqual([0, 0]);
+    expect(hand.tMs[0]).toBe(r.times.goCueMs);
+    expect(hand.tMs[last]).toBeLessThanOrEqual(r.times.holdCompletionMs! - preset.timing.targetHoldMs!);
   });
 
   it('settlePath picks up where outwardPath ends and runs to the last recorded sample', () => {
@@ -299,14 +289,6 @@ describe('outwardPath and alignPath', () => {
     const r = recordReach({ feedback: 'hidden' }, 0);
     expect(outwardPath(asInput(r), 'cursor')).toBeNull();
     expect(outwardPath(asInput(r), 'hand')).not.toBeNull();
-  });
-
-  it('covers go cue to arrival only, never the hold that follows', () => {
-    const r = recordReach({}, 0);
-    const hand = outwardPath(asInput(r), 'hand')!;
-    expect(hand.tMs[0]).toBe(r.times.goCueMs);
-    expect(hand.tMs[hand.tMs.length - 1]).toBe(r.times.completionMs);
-    expect(hand.tMs[hand.tMs.length - 1]).toBeLessThanOrEqual(r.times.holdCompletionMs! - preset.timing.targetHoldMs!);
   });
 
   it('aligns to the target axis: progress is the dot product, lateral the cross product', () => {

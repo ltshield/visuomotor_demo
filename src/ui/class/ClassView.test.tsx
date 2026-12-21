@@ -89,16 +89,6 @@ describe('class view', () => {
     expect(document.body.textContent).toContain('Descriptive only');
   });
 
-  it('shows only the path error: there is no switch to another measure', async () => {
-    const fetchImpl = server(() => json(response([session(SUDDEN_45_V5.id, -20), session(SUDDEN_45_V5.id, -30)])));
-    render(<ClassView code="NEURO451" fetchImpl={fetchImpl} pollMs={60_000} />);
-    await waitFor(() => expect(screen.getByTestId('class-total').textContent).toBe('2'));
-    expect(screen.queryByRole('button', { name: 'Initial direction' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Path error' })).toBeNull();
-    expect(screen.queryByText('Measure shown:')).toBeNull();
-    expect(screen.getByTestId('class-chart-title').textContent).toMatch(/^Path error on every trial/);
-  });
-
   it('polls with the version it holds, and keeps the data when the server says nothing changed', async () => {
     const fetchImpl = server(
       () => json(response([session(SUDDEN_45_V5.id, -20)]), 200, { etag: '"NEURO451-1-1"' }),

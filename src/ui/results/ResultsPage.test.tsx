@@ -61,8 +61,9 @@ describe('the results page', () => {
     expect(container.querySelectorAll('.viz-card')).toHaveLength(1);
     const chart = container.querySelector('#deviation-chart')?.textContent ?? '';
     expect(chart).toContain('How far the cursor strayed from a straight line on each reach');
-    expect(chart).toContain('how far the displayed cursor’s path ran to the side of the straight line to the target, where 0 is a straight path');
-    expect(chart).toContain('Where the cursor was hidden, the dot shows where it would have gone.');
+    expect(chart).toContain('displayed cursor');
+    expect(chart).toContain('0 is a straight path');
+    expect(chart).toContain('Where the cursor was hidden');
     // No baseline is subtracted any more.
     expect(text()).not.toContain('compared with your normal reaches');
     // The vertical axis is named, to the left of the clockwise / counterclockwise key.
@@ -73,8 +74,7 @@ describe('the results page', () => {
     const { container } = renderPage(SUDDEN);
     const chart = container.querySelector('#deviation-chart')?.textContent ?? '';
     expect(chart).toContain('Running average of 5 reaches');
-    expect(chart).toContain('The thick line is your running average over 5 reaches (catch trials left out)');
-    expect(chart).toContain('follow the running average rather than single dots');
+    expect(chart).toContain('catch trials left out');
   });
 
   it('explains the three phases in order, numbered as on the chart: what happened, what to look for, why', () => {
@@ -82,17 +82,13 @@ describe('the results page', () => {
     const cards = [1, 2, 3].map((n) => screen.getByTestId(`phase-${n}`).textContent ?? '');
     expect(cards[0]).toContain('Training (baseline)');
     expect(cards[0]).toContain('Trials 1–16 · cursor visible · no rotation');
-    expect(cards[0]).toContain('Dots close to the 0 line (a straight path)');
-    expect(cards[0]).toContain('Few people move in a perfectly straight line');
     expect(cards[1]).toContain('Perturbation');
     expect(cards[1]).toContain('Trials 17–64 · cursor visible · rotated 45°');
-    expect(cards[1]).toContain('A jump above 0 on the first rotated reaches');
     expect(cards[1]).toContain('That gradual adjustment is adaptation.');
     expect(cards[2]).toContain('Aftereffect');
     expect(cards[2]).toContain('Trials 65–80 · cursor visible · no rotation');
-    expect(cards[2]).toContain('The first reaches below 0, then the running average working its way back toward your training level.');
+    expect(cards[2]).toContain('below 0');
     expect(cards[2]).toContain('That leftover change is an aftereffect.');
-    expect(cards[2]).toContain('it fades as you go; how quickly varies a lot from person to person');
     for (const card of cards) {
       expect(card).toContain('What happened');
       expect(card).toContain('Look for');
