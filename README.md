@@ -1,12 +1,14 @@
 # Visuomotor Learning Lab
 
-A 10–15 minute browser activity for an undergraduate neuromechanics course. Students make quick mouse reaches from a center ring to a target and hold the dot there. Partway through, without announcement, the cursor's motion is rotated 45° relative to the hand. Afterwards the page reveals what happened and shows each student their own trajectories and errors. Optionally, students add an anonymous summary to a class view on the projector.
+**Try it:** [visuomotor-lab.pages.dev/?c=demo](https://visuomotor-lab.pages.dev/?c=demo) (40-reach demo, kept apart from class data; desktop Chrome or Edge and a physical mouse, about five minutes)
+
+A browser activity for an undergraduate neuromechanics course (about 5 minutes for the 40-reach version, 5–10 for the standard 80). Students make quick mouse reaches from a center ring to a target and hold the dot there. Partway through, without announcement, the cursor's motion is rotated 45° relative to the hand. Afterwards the page reveals what happened and shows each student their own trajectories and errors. Optionally, students add an anonymous summary to a class view on the projector.
 
 - **Students:** open a link, press Start, do a short mouse task, read their results, and (if asked) share an anonymous summary with the class.
 - **Instructors:** the instructor page (`/instructor`) gives the general link (random assignment), direct links to each condition, custom protocols, and a class view for the projector.
 - **No accounts.** Movements are recorded in the browser tab and can be downloaded as JSON and CSV. The only thing that ever leaves the browser is the anonymous class summary a student chooses to share (Cloudflare Pages Functions + D1; optional, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
-> **Status.** 534 unit tests pass, and complete simulated sessions pass in real Chrome, including creating a section code and sharing to a local Cloudflare D1 database. The v2 protocol was piloted with real participants and v4 was tried by the course instructor; the current **v5** protocol (80 reaches, cursor shown in training and aftereffect, no-feedback catch probes, a slow gradual ramp) **has not yet been tried with a physical mouse**; do that before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
+> **Status.** 543 unit tests pass, and complete simulated sessions pass in real Chrome, including creating a section code and sharing to a local Cloudflare D1 database. The v2 protocol was piloted with real participants, and v4 was reviewed by the course instructor and used for a live class demo (24 anonymous sessions shared). The current **v5** protocol (80 reaches, cursor shown in training and aftereffect, no-feedback catch probes, a slow gradual ramp, raw mouse input) was rebuilt from the instructor's review and has been run end to end with a physical mouse, sudden and gradual, with the applied rotation re-checked sample by sample in the saved files. It has not yet been run with a full class ([docs/TESTING.md](docs/TESTING.md) has a checklist).
 
 ## Start here
 
@@ -76,7 +78,7 @@ src/
     engine.ts           trial state machine and movement recorder (hold, arrival, speed, jump home)
     practice.ts         the unrecorded warm-up
     analysis.ts         metrics (initial direction, path error, path measures, timing)
-    record.ts           the saved session record (export schema 2.4.0)
+    record.ts           the saved session record (export schema 2.5.0)
     export.ts           JSON and CSV serialisation
     classWire.ts        class-sharing wire format and its validation (shared with the server)
     classShare.ts       builds the anonymous class summary from a session
@@ -84,7 +86,7 @@ src/
   server/
     classApi.ts         the class-data API: POST /api/submit, GET /api/class/<code>, POST /api/classes (D1)
     schema.ts           the D1 schema as the API runs it (= db/schema.sql)
-  input/pointerLock.ts  relative mouse input through the Pointer Lock API
+  input/pointerLock.ts  relative mouse input through the Pointer Lock API (raw, unaccelerated where the browser allows)
   ui/
     Welcome.tsx  TaskScreen.tsx  Reflection.tsx  Instructor.tsx  route.ts  sound.ts  classClient.ts
     results/            results page, its chart (Recharts), the phase cards, ShareWithClass
@@ -108,11 +110,15 @@ Developer option: adding `seed=<integer>` to the address (for example `?c=k7m2&s
 ## Limitations and next steps
 
 **Limitations**
-- **v5 has not been tried with a physical mouse.** Do one full session yourself before using it with a class ([docs/TESTING.md](docs/TESTING.md) has a checklist), and check how many reaches the 500 ms speed limit flags in the CSV.
+- **v5 has not yet been run with a full class.** It has been run end to end with a physical mouse; before a class, do one session on the classroom computers ([docs/TESTING.md](docs/TESTING.md) has a checklist) and check how many reaches the 500 ms speed limit flags in the CSV.
 - **Teaching defaults, not a research design.** Single students are noisy (mouse reaches vary by about ±15° even without a rotation); the class mean is much clearer. Strategy and implicit learning are not separated beyond the one reflection question.
-- **Small, device-dependent movements.** Reaches are about 240 pixels of pointer travel through the operating system's pointer settings, so amplitude and timing differ between computers; direction, which the metrics use, does not.
+- **Small, device-dependent movements.** Reaches are about 240 units of mouse travel. The task asks the browser for raw, unaccelerated movement (Chrome and Edge grant it on Windows, macOS and ChromeOS; each saved session records whether it did), so pointer acceleration no longer bends the mapping, but the physical distance still depends on the mouse's resolution and the computer's settings. Direction, which the metrics use, does not.
 - **Desktop Chrome and Edge only;** touch devices are not supported and trackpads give noisy data. The task needs vision and fine mouse control.
 - **Full results live only in the open tab** unless downloaded, and a downloaded file cannot be reopened in the app.
 - **Class sharing is deliberately simple:** anyone who knows a section code can share to it or view it; deleting data is a dashboard or command-line step ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)); 500 sessions per code; only a student's first run can be shared. The class view is descriptive only.
 
-**Possible next steps:** open a saved session file on the results page; a CSV download and a delete button on the class view; keep results across an accidental reload; run `npm run verify` on every push (continuous integration); Firefox and Safari checks. Larger, not started: explicit-strategy measures (aiming reports) and other perturbations (gain change, mirror reversal), which the preset and schedule code are separated to allow.
+**Possible next steps:** an instructor setting for the gradual ramp's speed; probe reaches to untrained directions to test generalization; open a saved session file on the results page; a CSV download and a delete button on the class view; keep results across an accidental reload; run `npm run verify` on every push (continuous integration); Firefox and Safari checks. Larger, not started: explicit-strategy measures (aiming reports) and other perturbations (gain change, mirror reversal), which the preset and schedule code are separated to allow.
+
+## License
+
+[MIT](LICENSE). You are free to use, adapt and share it, including in your own courses, with the copyright notice kept.
